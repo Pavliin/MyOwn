@@ -46,6 +46,8 @@ import os
 import ssl
 import sys
 
+from mail_text import message_to_text
+
 IMAP_HOST = os.environ.get("MAILU_IMAP_HOST") or f"mailu.{os.environ.get('MYOWN_DOMAIN') or sys.exit('MYOWN_DOMAIN (ou MAILU_IMAP_HOST) est obligatoire.')}"
 IMAP_PORT = 993
 # Name the server certificate must be valid for, when it differs from the
@@ -124,10 +126,11 @@ def list_recent_messages(mailbox: str, password: str, folder: str = "INBOX", lim
 
 
 def fetch_message_text(mailbox: str, password: str, uid: str, folder: str = "INBOX") -> str:
-    """Plain-text body of one message, still read-only (BODY.PEEK[]) —
+    """Clean text body of one message, still read-only (BODY.PEEK[]) —
     needed by the extraction pipeline (step 6), which list_recent_messages
-    alone (headers only) can't feed. Falls back to the first text/html
-    part, stripped of tags, if no text/plain part exists."""
+    alone (headers only) can't feed. The cleaning (HTML to text, scripts and
+    JSON-LD dropped, entities decoded, tracking links removed) lives in
+    mail_text.py, where it is unit-tested offline."""
     conn = _ImapSSL(IMAP_HOST, IMAP_PORT)
     try:
         conn.login(mailbox, password)
@@ -137,29 +140,7 @@ def fetch_message_text(mailbox: str, password: str, uid: str, folder: str = "INB
         if status != "OK" or not data or data[0] is None:
             raise RuntimeError(f"IMAP FETCH failed for uid {uid}: {status} {data}")
         raw = data[0][1]
-        msg = email.message_from_bytes(raw)
-
-        text_part = None
-        html_part = None
-        for part in msg.walk():
-            if part.get_content_maintype() == "multipart":
-                continue
-            charset = part.get_content_charset() or "utf-8"
-            payload = part.get_payload(decode=True)
-            if payload is None:
-                continue
-            content = payload.decode(charset, errors="replace")
-            if part.get_content_type() == "text/plain" and text_part is None:
-                text_part = content
-            elif part.get_content_type() == "text/html" and html_part is None:
-                html_part = content
-
-        if text_part:
-            return text_part.strip()
-        if html_part:
-            import re
-            return re.sub(r"<[^>]+>", " ", html_part).strip()
-        return ""
+        return message_to_text(email.message_from_bytes(raw))
     finally:
         try:
             conn.logout()
