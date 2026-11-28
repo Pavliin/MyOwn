@@ -8,6 +8,16 @@ data:
     metadata:
       name: Login MFA Optional
     entries:
+      # Apply Authentik's own default blueprints first: on a fresh install the
+      # order is otherwise arbitrary. Found 2026-11-28 in a fresh VM — this
+      # account-recovery blueprint ran before « Default - Brand » and broke
+      # it; this one targets a default flow the same way. Same mechanism as
+      # Authentik's own blueprints (metaapplyblueprint, required: false).
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - Authentication flow
+          required: false
       # Real side effect found live (2026-08-24), user's explicit call
       # to fix: enabling a real TOTP flow for account recovery
       # (account-recovery.sops.yaml) meant the user first had to enroll

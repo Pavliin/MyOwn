@@ -466,6 +466,31 @@ Le script lance une sauvegarde immédiate, copie le dépôt chiffré tel quel da
 
 - **Données des services** (photos, fichiers, mail) : leurs dépôts Restic sont aussi sur le même disque, et n'ont pas encore de copie hors machine (« nœud ami »).
 
+### Reprise après perte du serveur
+
+Validée dans une VM neuve le 2026-11-28 (`notes-techniques.md`). Il faut la clé USB, le mot de passe de la sauvegarde des secrets, et les réglages de l'ancienne installation : domaine, niveau réseau, services, fournisseur DNS.
+
+1. Installer Ubuntu 26.04 sur la nouvelle machine, puis cloner le dépôt MyOwn.
+2. Brancher la clé et la monter, par exemple `sudo mkdir -p /mnt/cle && sudo mount /dev/sdb1 /mnt/cle`. `lsblk` donne le nom de la partition.
+3. Lancer l'installeur avec les **mêmes réglages qu'avant**, plus `MYOWN_SECRETS_FROM` :
+
+   ```bash
+   MYOWN_SECRETS_FROM=/mnt/cle MYOWN_DOMAIN=<domaine> MYOWN_EXPOSURE=<lan|internet> \
+     MYOWN_SERVICES=<services> MYOWN_DNS_PROVIDER=<code lego> MYOWN_ACME_EMAIL=<adresse> \
+     MYOWN_REVISION=<tag de la version installée> bash scripts/install.sh
+   ```
+
+   Juste après k3s, l'installeur demande le mot de passe de la sauvegarde. Il recrée alors tous les Secrets du dernier snapshot de la clé, avant le premier démarrage de chaque service, et ne génère ensuite que ce qui manque. Les identifiants du fournisseur DNS et la configuration DynDNS font partie de la sauvegarde : pas besoin de fichiers d'identifiants. Le mot de passe de la sauvegarde reste le même. Si un Secret existe déjà avec une autre valeur, l'installeur s'arrête sans rien écraser.
+
+4. **Données** : les services repartent vides, avec leurs anciens secrets. Les données se restaurent service par service depuis une copie hors machine de leur dépôt Restic, qui s'ouvre avec le `RESTIC_PASSWORD` de leur Secret, maintenant restauré. Exemple validé pour Vaultwarden, avec le dépôt copié dans `<clé>/noeud-ami/vaultwarden-repo` :
+   - `kubectl scale statefulset vaultwarden -n vaultwarden --replicas=0` ;
+   - un pod `restic/restic` monte ce dossier sur `/repo` et la PVC `data-vaultwarden-0` sur `/data`, avec `RESTIC_PASSWORD` tiré de `vaultwarden-secrets`, et lance `restic restore latest:/data --target /data --delete` ;
+   - `--replicas=1`.
+
+   **Aujourd'hui, aucune copie hors machine des données n'existe** : après la perte du disque, seuls les secrets reviennent. Les comptes, photos, fichiers et mails seraient perdus.
+
+5. `python3 scripts/myown-admin.py coffre`, puis `sync --apply`, comme après toute installation.
+
 ## Mises à jour des briques
 
 **Renovate** (GitHub App, configuration `renovate.json`) ouvre, chaque lundi avant 9 h, une PR par nouvelle version détectée. Rien n'est fusionné automatiquement. Ce qu'il suit :

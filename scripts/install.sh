@@ -57,6 +57,10 @@
 #                           (compte de secours akadmin, puis compte nominatif de
 #                           l'admin dans myown-admins) ; une relance reprend celui
 #                           d'akadmin
+#   MYOWN_SECRETS_FROM      reprise après perte du serveur (k3s seulement) : point
+#                           de montage de la clé USB de la sauvegarde des secrets
+#                           (scripts/secrets-usb.sh). Les Secrets sont recréés juste
+#                           après k3s, avant tout service ; mot de passe demandé
 #   (k3s : l'installeur règle aussi les limites inotify du noyau, la
 #   restriction AppArmor qui bloque les signaux dans les conteneurs sur les
 #   noyaux Ubuntu 26.04 récents, et les résolveurs DNS du cluster — voir les
@@ -249,6 +253,14 @@ else
     sleep 3
   done
   kubectl wait --for=condition=Ready node --all --timeout=60s
+
+  if [ -n "${MYOWN_SECRETS_FROM:-}" ]; then
+    step "Reprise : Secrets depuis la sauvegarde hors machine"
+    # Avant tout service : chacun démarre avec ses anciens secrets, l'installeur ne
+    # génère ensuite que ce qui manque. Mot de passe de la sauvegarde demandé.
+    sudo KUBECTL="k3s kubectl" bash scripts/secrets-usb.sh restaurer "$MYOWN_SECRETS_FROM" \
+      || die "reprise des secrets impossible (voir ci-dessus)."
+  fi
 
   step "Traefik et DNS interne (bootstrap hors GitOps)"
   # k3s fournit déjà Traefik sur 80/443. Le Service interne et CoreDNS font
