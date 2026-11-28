@@ -1520,4 +1520,34 @@ Préalable à l'étape 3e convenu le 2026-10-27 : une copie hors machine de la s
 
 Le premier essai a été refusé : `wrong password or no key found`. La copie était pourtant intacte : contrôlée octet par octet contre le dépôt (120 fichiers), puis `restic check` passé sans erreur avec le mot de passe du Secret, transmis sans affichage. C'était donc le mot de passe tapé qui était faux. Le second essai, avec le mot de passe collé depuis l'entrée « Sauvegarde des secrets — mot de passe Restic » de l'organisation Vaultwarden (remplie par `myown-admin coffre`), est passé. Leçon : vérifier aussi la copie papier contre le coffre.
 
-**Pas encore fait** : la procédure de reprise après perte du disque. Il s'agit de remettre ces Secrets sur une installation neuve **avant** que l'installeur n'en génère d'autres, puis de restaurer les données des services avec. Elle reste à écrire et à tester en VM. Tant qu'elle ne l'est pas, les `*.sops.yaml` restent le seul chemin de reprise éprouvé, et l'étape 3e attend.
+La procédure de reprise après perte du disque a été écrite et validée en VM le même jour (section suivante).
+
+## Reprise après perte du serveur, validée en VM (2026-11-28)
+
+**Mécanisme** : `scripts/secrets-usb.sh restaurer <clé>`, appelé par `install.sh` quand `MYOWN_SECRETS_FROM` est donné, juste après le démarrage de k3s et avant tout service :
+
+- mot de passe demandé ;
+- `restic check` de la copie, dernier snapshot restauré en tmpfs ;
+- chaque Secret recréé sans ses champs d'origine (uid, version), avec ses labels, son namespace créé s'il manque ;
+- `myown-backup/secrets-backup` recréé avec le mot de passe tapé, qui reste donc le même ;
+- contrôle final : chaque Secret du snapshot identique dans le cluster.
+
+Un Secret déjà présent avec une autre valeur arrête tout, rien n'est écrasé. `cluster-secrets.py ensure` ne génère ensuite que ce qui manque. Les identifiants du fournisseur DNS et la configuration DynDNS revenant avec la sauvegarde, l'installeur n'a pas besoin de leurs fichiers ; seuls `MYOWN_DNS_PROVIDER` et `MYOWN_ACME_EMAIL` (réglages de Traefik, hors Secrets) sont à redonner.
+
+**Test** :
+
+- **Serveur perdu** : VM de l'étape 5 (`vm.offsystem.fr`, niveau B, Authentik, Vaultwarden, Tuwunel, Nextcloud, Immich, Jellyfin), sur un calque qcow2 jetable. Clé USB virtuelle en FAT (`usb-storage`). `copier` : 11/11 Secrets identiques. Le dépôt Restic de Vaultwarden est copié en plus sur la clé (`noeud-ami/`), pour simuler la copie hors machine des données qui n'existe pas encore. Empreintes des Secrets relevées, VM éteinte.
+- **Serveur neuf** : image cloud Ubuntu 26.04 vierge, même clé, `install.sh` avec `MYOWN_SECRETS_FROM`. Le mot de passe a été passé sur l'entrée standard depuis un tmpfs, à la place de la saisie, sans être affiché.
+- **Résultats** :
+  - 12 Secrets recréés, puis 12/12 identiques par empreinte à ceux du serveur perdu (mot de passe de la sauvegarde compris), aucun généré en plus ;
+  - certificat Let's Encrypt émis avec les identifiants DNS restaurés ; les six services répondent ;
+  - Vaultwarden restauré depuis `noeud-ami/` avec le `RESTIC_PASSWORD` restauré (`restic restore latest:/data --target /data --delete` ; `--target / --delete` est refusé sans filtre) : 2 comptes, l'organisation, 28 entrées, soit exactement ce que `coffre` avait écrit à l'étape 5.
+
+**Bugs trouvés** :
+
+- **Installation neuve : marque Authentik par défaut cassée, par une course entre blueprints.** Sans lien avec la reprise, c'est le premier `init` sur une installation vierge, jamais testé jusque-là. Notre blueprint `account-recovery` met à jour la marque `authentik-default`. Passé avant « Default - Brand » d'Authentik, il la crée sans `default: true` ni flows par défaut. Le blueprint d'Authentik échoue ensuite (« domain must be unique »). Résultat : aucune marque par défaut, et `myown-admin init` s'arrête (« aucun flow de récupération »). Les installations précédentes avaient eu l'ordre favorable par chance. Corrigé par des entrées `metaapplyblueprint` (`required: false`, le mécanisme des blueprints d'Authentik eux-mêmes) : « Default - Brand » et « Default - Password change flow » avant `account-recovery`, « Default - Authentication flow » avant `login-mfa-optional`. Validé dans la VM : marque supprimée, blueprint corrigé appliqué en premier, marque recréée `default` avec ses trois flows et le flow de récupération.
+- **`read` sans saut de ligne final** : un mot de passe passé par un tube sans `\n` fait sortir `read` en erreur alors qu'il est lu. Avec `set -e`, le script s'arrêtait sans message. Corrigé.
+- **Plugin SSO de Jellyfin 12 sur une installation neuve** : premier appel d'installation en 404 (catalogue pas encore relu après l'ajout du dépôt), puis 500 (hôte de téléchargement non résolu, voir le point suivant). La montée 12 n'avait été validée qu'avec le plugin déjà présent. `jellyfin-sso-setup.py` réessaie désormais l'installation (6 essais, 15 s).
+- **Quad9 refuse toute requête venant de France** : `REFUSED`, code EDE 18 « Service unavailable due to French legal constraints », pour tous les noms, vu depuis la machine de dev et depuis le mini PC. Or k3s utilise Quad9 et Cloudflare (`/etc/rancher/k3s/myown-resolv.conf`, choisis le 2026-10-15 pour la validation DNSSEC exigée par Mailu). Sur un cluster qui vient de démarrer, CoreDNS interroge les deux au hasard : environ une requête sur deux échoue. Sur le mini PC, 20 noms non mis en cache sur 20 se résolvent aujourd'hui, Quad9 ayant manifestement été écarté par CoreDNS. **Non corrigé ici** : le choix d'un autre résolveur validant revient à l'utilisateur.
+
+**Particularité héritée, normale pour une reprise** : la VM de l'étape 5 avait été installée avant que l'`ADMIN_EMAIL` d'Immich ne devienne `immich-admin@<domaine>`. Le Secret restauré porte donc l'e-mail de l'admin, et le compte technique Immich a été recréé avec lui : même situation que la prod avant son démêlage. La reprise rend fidèlement l'état d'avant, y compris ses défauts.
