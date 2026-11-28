@@ -71,6 +71,8 @@ kubectl rollout restart deployment argocd-server -n argocd
 
 Plus aucune Application ne déchiffre de fichier SOPS depuis le 2026-10-27, et le dépôt n'en contient plus depuis le 2026-11-28 (section 3). Sur une installation antérieure, le patch KSOPS de `argocd-repo-server` reste en place sans effet ; il peut être retiré avec `kubectl rollout undo` ou en réappliquant ArgoCD.
 
+**Aide** : l'Application `aide`, toujours installée, sert les manuels utilisateur et admin sur `aide.<domaine>` avec les adresses de l'installation. Elle construit le site au démarrage de son pod (`gitops/manifests/aide`), sans rien à régler.
+
 ## 7. Health check ArgoCD pour Prometheus Operator
 
 ArgoCD ne fournit aucun health check intégré pour les CRDs de Prometheus Operator (`Prometheus`, `Alertmanager`, `ServiceMonitor`, `PrometheusRule`...) — sans ça, la ressource `Prometheus` de l'`Application` `monitoring` reste affichée "Unknown" (gris) dans l'UI même quand tout va bien en dessous, faute d'avis d'ArgoCD sur cette ressource.

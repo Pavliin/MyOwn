@@ -1605,4 +1605,22 @@ Quad9 refuse toute requête venant de France (`REFUSED`, EDE 18 « Service unava
 - **Commentaires** : rendus génériques (domaine, box, serveur, IP publique, prénoms).
 - **Contrôle** : rendu Helm de toute l'arborescence GitOps identique à `master`, commentaires exceptés.
 
-**Reste (lot 3, docs)** : manuels génériques. Le journal technique, la publication de l'aide familiale (`mkdocs.yml`, `aide.<domaine>`) et `mail-relay-vps/README.md` passent dans un dépôt privé de l'auteur.
+**Lot 3, docs** : section suivante.
+
+## Docs sans valeur d'installation, aide servie par chaque installation (2026-11-28)
+
+**Docs** :
+
+- Les manuels, ce journal et CLAUDE.md ne nomment plus de domaine (`<domaine>`), d'adresse (`<ip-du-serveur>`, `<ip-du-vps>`…), de membre de la famille ni de box.
+- Ce journal reste public, anonymisé, comme base de connaissances : il est cité plus de 120 fois dans le code pour expliquer des pièges réels.
+- L'état d'avancement de l'installation de l'auteur (production, accès) est passé dans son dépôt privé `MyOwn-instance`, avec une archive de ce journal avant anonymisation. Les sessions locales l'importent par un `CLAUDE.local.md` non versionné (`@../MyOwn-instance/CLAUDE.md`). CLAUDE.md garde un état générique du projet.
+
+**Aide** (`gitops/manifests/aide`, Application `aide`, toujours installée) :
+
+- **Avant** : publiée par GitHub Pages depuis ce dépôt (workflow `docs.yml`, `docs/CNAME`), donc avec les adresses d'une seule installation. GitHub Pages depuis un dépôt privé demande un abonnement payant.
+- **Maintenant** : chaque installation la sert sur `aide.<domaine>`, avec ses propres adresses, sans image maison ni registre. Au démarrage du pod :
+  1. `alpine/git` clone le dépôt à la révision suivie par `root`. Une nouvelle révision change une annotation, donc reconstruit le site.
+  2. `python` remplace `<domaine>` dans les sources Markdown, **avant** le rendu : la coloration syntaxique découperait sinon le texte des blocs de code. Il génère le fichier de favoris (`generate-bookmarks.sh`) et construit avec MkDocs (`--strict`, `site_url` par `!ENV`).
+  3. `nginx-unprivileged` sert le résultat, en lecture seule.
+- **Validé sur le cluster de dev**, déployé à la main hors ArgoCD sur la branche : 22 adresses réelles dans le manuel utilisateur, aucun `<domaine>` restant, lien canonique `https://aide.<domaine>/`, favoris servis.
+- **Passage de la production** : à la release suivante. Il faut aussi retirer chez le fournisseur DNS l'enregistrement `aide` qui pointait vers GitHub (le joker `*` prend le relais), et dépublier le site GitHub Pages.
