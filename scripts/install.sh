@@ -211,18 +211,21 @@ else
   # 2026-10-10). k3s reçoit donc ses propres résolveurs, qui valident tous
   # les deux. N'affecte que les pods : l'hôte et le réseau local gardent
   # leur DNS (Pi-hole compris). Noms internes et *.offsystem.fr : toujours
-  # résolus par CoreDNS (coredns-custom.yaml).
+  # résolus par CoreDNS (coredns-custom.yaml). Quad9 (choisi à l'origine)
+  # refuse toute requête depuis la France depuis fin 2026 (REFUSED, EDE 18
+  # « French legal constraints ») : remplacé par Google, autre opérateur
+  # validant, à côté de Cloudflare.
   DNS_RESOLV=/etc/rancher/k3s/myown-resolv.conf
   DNS_CFG=/etc/rancher/k3s/config.yaml.d/myown-dns.yaml
   DNS_CHANGED=0
-  WANT_RESOLV="$(printf 'nameserver 9.9.9.9\nnameserver 1.1.1.1\n')"
+  WANT_RESOLV="$(printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n')"
   WANT_CFG="resolv-conf: $DNS_RESOLV"
   if [ "$(sudo cat "$DNS_RESOLV" 2>/dev/null)" != "$WANT_RESOLV" ] || [ "$(sudo cat "$DNS_CFG" 2>/dev/null)" != "$WANT_CFG" ]; then
     sudo mkdir -p /etc/rancher/k3s/config.yaml.d
     echo "$WANT_RESOLV" | sudo tee "$DNS_RESOLV" >/dev/null
     echo "$WANT_CFG" | sudo tee "$DNS_CFG" >/dev/null
     DNS_CHANGED=1
-    echo "Résolveurs du cluster : Quad9 (9.9.9.9) et Cloudflare (1.1.1.1), validation DNSSEC."
+    echo "Résolveurs du cluster : Cloudflare (1.1.1.1) et Google (8.8.8.8), validation DNSSEC."
   else
     echo "Déjà configurés."
   fi
