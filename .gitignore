@@ -1,8 +1,10 @@
-# Secrets déchiffrés (SOPS chiffre en place, jamais de clair en dépôt)
+# Secrets : jamais dans le dépôt (scripts/check-no-secret-files.py)
 *.dec.yaml
 *.dec.yml
 *.age
-!.sops.yaml
+*.sops.yaml
+.sops.yaml
+myown-wireguard-*.conf
 .env
 .env.*
 

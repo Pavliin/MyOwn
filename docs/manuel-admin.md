@@ -7,11 +7,13 @@ détail technique et l'historique des bugs réels rencontrés, voir
 volontairement au niveau des gestes du quotidien.
 
 **Convention** : tous les mots de passe cités ci-dessous sont **stables**
-(fixés une fois pour toutes, pas régénérés à chaque déploiement) et se
-récupèrent avec :
+(fixés une fois pour toutes, pas régénérés à chaque déploiement). Ils vivent
+dans des Secrets du cluster, jamais dans le dépôt. Ils se lisent dans le coffre
+Vaultwarden, organisation « MyOwn — administration », remplie par
+`myown-admin coffre`, ou sur le serveur :
 
 ```bash
-sops -d gitops/secrets/<service>/<service>.sops.yaml
+kubectl get secret <secret> -n <namespace> -o jsonpath='{.data.<clé>}' | base64 -d; echo
 ```
 
 ArgoCD, Grafana, Ollama et l'admin Uptime Kuma ne sont **jamais** accessibles
@@ -148,8 +150,8 @@ s'était arrêtée.
 
 - **Admin** : <https://authentik.offsystem.fr/if/admin/>
 - **Compte de secours** (bootstrap, à utiliser si plus aucun admin ne peut se
-  connecter) : utilisateur `akadmin`, identifiants dans
-  `gitops/secrets/authentik/authentik.sops.yaml`
+  connecter) : utilisateur `akadmin`, identifiants dans le Secret
+  `authentik/authentik-secrets`
   (`AUTHENTIK_BOOTSTRAP_EMAIL` / `AUTHENTIK_BOOTSTRAP_PASSWORD`).
 - **Actions courantes** : créer/désactiver un utilisateur (Répertoire →
   Utilisateurs), générer un lien de récupération, modifier l'email d'un
@@ -179,8 +181,8 @@ s'était arrêtée.
 ## ArgoCD — déploiement GitOps
 
 - **URL** : `https://argocd.offsystem.fr` (LAN/VPN uniquement)
-- **Mot de passe** : `gitops/secrets/argocd/argocd.sops.yaml` →
-  `ARGOCD_ADMIN_PASSWORD`
+- **Mot de passe** : Secret `argocd/argocd-initial-admin-secret` →
+  `password` (utilisateur `admin`)
 - La page d'accueil liste toutes les `Application` — vert
   (`Synced`/`Healthy`) = tout va bien. `root` (l'app-of-apps) reste
   volontairement en **synchronisation manuelle**, précédée d'une annonce
@@ -205,7 +207,7 @@ s'était arrêtée.
 ## Grafana — métriques du cluster
 
 - **URL** : `https://grafana.offsystem.fr` (LAN/VPN uniquement)
-- **Mot de passe** : `gitops/secrets/monitoring/monitoring.sops.yaml` →
+- **Mot de passe** : Secret `monitoring/monitoring-secrets` →
   `admin-password`
 - ~29 tableaux de bord préconfigurés (menu **Dashboards**), rien à
   configurer.
@@ -213,7 +215,7 @@ s'était arrêtée.
 ## Vaultwarden — mots de passe
 
 - **Panneau admin** : <https://vaultwarden.offsystem.fr/admin>
-- **Jeton** : `gitops/secrets/vaultwarden/vaultwarden.sops.yaml` →
+- **Jeton** : Secret `vaultwarden/vaultwarden-secrets` →
   `ADMIN_TOKEN`
 - **Actions courantes** : inviter/désactiver un compte, diagnostics serveur.
   Impossible de récupérer le mot de passe maître d'un utilisateur ni de
@@ -221,7 +223,7 @@ s'était arrêtée.
 
 ## Nextcloud — fichiers, agenda, contacts
 
-- **Compte admin local** : `gitops/secrets/nextcloud/nextcloud.sops.yaml` →
+- **Compte admin local** : Secret `nextcloud/nextcloud-secrets` →
   `NEXTCLOUD_USERNAME` / `NEXTCLOUD_PASSWORD` (à garder en secours, en plus
   du SSO).
 - **Identifiant interne d'un compte SSO** : les comptes provisionnés par
@@ -294,8 +296,8 @@ s'était arrêtée.
 - Le compte SSO créé à la première connexion n'a pas les droits admin par
   défaut — pour les donner au vôtre : voir `manuel-installation.md`,
   section 13.
-- **Compte admin local de secours** : utilisateur `admin`, mot de passe dans
-  `gitops/secrets/jellyfin/jellyfin.sops.yaml` → `ADMIN_PASSWORD`.
+- **Compte admin local de secours** : utilisateur `admin`, mot de passe dans le
+  Secret `jellyfin/jellyfin-secrets` → `ADMIN_PASSWORD`.
 - Ajout de contenu : toujours via le dossier **Mediatheque** de Nextcloud,
   jamais d'upload direct dans Jellyfin.
 
@@ -309,19 +311,19 @@ s'était arrêtée.
   qui crée leur boîte). Pour un autre compte, à la main :
 
   ```bash
-  export MAILU_API_TOKEN=$(sops -d gitops/secrets/mailu/mailu.sops.yaml | yq '.stringData.API_TOKEN')
+  export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
   python3 scripts/mailu-promote-admin.py <email>@offsystem.fr
   ```
 
 - **Compte de secours** (bootstrap) : `admin@offsystem.fr`, mot de passe
-  dans `gitops/secrets/mailu/mailu.sops.yaml` →
+  dans le Secret `mailu/mailu-secrets` →
   `initial-account-password`. Joignable uniquement en contournant
   l'Ingress public (`kubectl port-forward` vers `mailu-admin`), pas via
   l'adresse ci-dessus.
 - **Actions courantes** : gestion des domaines/alias, consultation des
   files d'attente et du filtrage anti-spam.
 - **DKIM** : la clé privée vit sur le volume persistant de Mailu
-  (`/dkim/offsystem.fr.dkim.key`), **pas** dans un secret SOPS — un
+  (`/dkim/offsystem.fr.dkim.key`), **pas** dans un Secret du cluster — un
   enregistrement DNS publié ne garantit pas qu'elle existe encore. En cas
   de doute (mails classés en spam, `dkim=none` dans les en-têtes reçus) :
   `python3 scripts/mailu-dkim-setup.py offsystem.fr` (même `MAILU_API_TOKEN`)
@@ -346,8 +348,8 @@ s'était arrêtée.
 ## Uptime Kuma — supervision
 
 - **Admin** (LAN/VPN) : `https://uptime.offsystem.fr` — identifiants
-  dans `gitops/secrets/uptime-kuma/uptime-kuma.sops.yaml`
-  (`UPTIME_KUMA_USERNAME` / `UPTIME_KUMA_PASSWORD`).
+  dans le Secret `monitoring/uptime-kuma-admin`
+  (`username` / `password`).
 - **Page publique** (lecture seule, pour la famille) :
   <https://status.offsystem.fr>
 - Ajout d'un moniteur ou modification de la page de statut : configurés via
@@ -411,7 +413,8 @@ Supprimer les deux fichiers ensuite.
 
   Le nom est obligatoire dès que le serveur existe (pas de valeur par
   défaut, pour ne jamais écraser un pair existant). Le script met à jour
-  `wireguard/wg0.conf.sops.yaml` (à committer) et écrit la config cliente
+  `/etc/wireguard/wg0.conf` et sa copie dans la sauvegarde des secrets
+  (`myown-backup/host-config`), et écrit la config cliente
   hors dépôt, dans `~/myown-wireguard-<nom>.conf` — à importer dans l'appli
   WireGuard, ou à afficher en QR code avec `qrencode -t ansiutf8 <` ce
   fichier (scanner depuis l'appli WireGuard elle-même, pas depuis

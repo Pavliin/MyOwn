@@ -3,7 +3,7 @@
 # the "monitoring" Application shows the Prometheus resource as "Unknown"
 # (grey) in the UI even when it's genuinely healthy underneath, purely
 # because ArgoCD has no opinion on it. Not applied by ArgoCD itself — same
-# one-time cluster bootstrap status as the KSOPS patch below it. Apply with:
+# one-time cluster bootstrap status as the rest of gitops/bootstrap/. Apply with:
 #   kubectl patch configmap argocd-cm -n argocd --type merge \
 #     --patch-file gitops/bootstrap/argocd-cm-health-checks-patch.yaml
 data:

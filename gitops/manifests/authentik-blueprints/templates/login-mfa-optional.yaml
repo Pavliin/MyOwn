@@ -20,7 +20,7 @@ data:
           required: false
       # Real side effect found live (2026-08-24), user's explicit call
       # to fix: enabling a real TOTP flow for account recovery
-      # (account-recovery.sops.yaml) meant the user first had to enroll
+      # (account-recovery.yaml) meant the user first had to enroll
       # a TOTP device — and default-authentication-flow (the shared
       # login flow for every service, part of Authentik's own default
       # bootstrap, not this project's own blueprint) already has an

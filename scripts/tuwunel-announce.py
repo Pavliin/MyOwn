@@ -1,52 +1,43 @@
 """Posts a family-facing announcement to the shared #etat-du-systeme
-Matrix room, using the same alertbot account as Uptime Kuma's alerting
-(deliberately reused — same "what's going on with our system?" channel
-from the family's point of view, cf. architecture.md §6).
+Matrix room, as MyOwn's bot (the same account that posts the alerts —
+deliberately reused: same "what's going on with our system?" channel from
+the family's point of view, cf. architecture.md §6).
 
 Intended for the sensitive-service update workflow: notify before a
 manual ArgoCD sync goes out for a family-facing service, so people get
 a heads-up instead of an unannounced change (cf. architecture.md §6,
 "Canal d'annonce familial").
 
-Usage:
-    TUWUNEL_ALERTBOT_TOKEN=... TUWUNEL_ALERT_ROOM_ID=... \
-      python3 tuwunel-announce.py "Nextcloud : mise a jour ce soir a 22h, ~10 min d'interruption prevue."
+Usage (on the server, or anywhere $KUBECTL reaches the cluster):
+    MYOWN_DOMAIN=<domaine> KUBECTL="sudo k3s kubectl" \
+      python3 tuwunel-announce.py "Nextcloud : mise à jour ce soir à 22h, ~10 min d'interruption prévue."
 
-Credentials: gitops/secrets/uptime-kuma/uptime-kuma.sops.yaml
+Credentials: the bot's, read from the cluster Secret tuwunel/tuwunel-bot
+(scripts/lib/matrix_bot.py) — never displayed; the session is closed after.
 """
 
 import os
 import sys
 import time
+import urllib.parse
 
-import requests
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from matrix_bot import bot_session, call, logout  # noqa: E402
 
-# Domaine de l'installation (valeur `domain` de gitops/apps), obligatoire.
 DOMAIN = os.environ.get("MYOWN_DOMAIN") or sys.exit("MYOWN_DOMAIN est obligatoire (domaine de l'installation).")
-TUWUNEL_URL = os.environ.get("TUWUNEL_URL", f"https://tuwunel.{DOMAIN}")
-ROOM_ID = os.environ.get("TUWUNEL_ALERT_ROOM_ID")
-TOKEN = os.environ.get("TUWUNEL_ALERTBOT_TOKEN")
 
 
 def main():
-    if not ROOM_ID or not TOKEN:
-        print("Set TUWUNEL_ALERTBOT_TOKEN and TUWUNEL_ALERT_ROOM_ID (see gitops/secrets/uptime-kuma/).", file=sys.stderr)
-        sys.exit(1)
     if len(sys.argv) < 2:
-        print("Usage: tuwunel-announce.py \"message\"", file=sys.stderr)
-        sys.exit(1)
-
-    message = f"📢 {sys.argv[1]}"
-    txn_id = str(int(time.time() * 1000))
-    room_id_encoded = ROOM_ID.replace("!", "%21").replace(":", "%3A")
-
-    r = requests.put(
-        f"{TUWUNEL_URL}/_matrix/client/v3/rooms/{room_id_encoded}/send/m.room.message/{txn_id}",
-        headers={"Authorization": f"Bearer {TOKEN}"},
-        json={"msgtype": "m.text", "body": message},
-    )
-    r.raise_for_status()
-    print(f"Annonce envoyee (event {r.json()['event_id']})")
+        sys.exit('Usage: tuwunel-announce.py "message"')
+    base, token, room_id = bot_session(DOMAIN, device="announce")
+    try:
+        event = call(base, "PUT",
+                     f"/_matrix/client/v3/rooms/{urllib.parse.quote(room_id)}/send/m.room.message/{time.time_ns()}",
+                     {"msgtype": "m.text", "body": f"📢 {sys.argv[1]}"}, token)
+        print(f"Annonce envoyée (event {event['event_id']})")
+    finally:
+        logout(base, token)
 
 
 if __name__ == "__main__":

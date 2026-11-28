@@ -15,7 +15,11 @@ secrets:
   - tuwunel/tuwunel-secrets
   - tuwunel/tuwunel-config-secrets
   - tuwunel/tuwunel-bot
+  - monitoring/uptime-kuma-admin
   # Hors catalogue mais créés par l'installeur : identifiants du fournisseur
   # DNS et configuration DynDNS (manuel-installation.md §16).
   - kube-system/dns-provider-credentials
   - dyndns/dyndns-config
+  # Configuration d'hôte (WireGuard du serveur et du VPS), copiée par
+  # scripts/host-config-backup.sh — jamais dans le dépôt.
+  - myown-backup/host-config

@@ -192,6 +192,12 @@ CATALOG = {
         ("API_TOKEN", hexa),
         ("RESTIC_PASSWORD", rand),
     ])],
+    # Compte admin d'Uptime Kuma, créé par scripts/uptime-kuma-setup.py au premier
+    # lancement avec ces valeurs (Uptime Kuma n'a pas de configuration déclarative).
+    "uptime-kuma": [("monitoring", "uptime-kuma-admin", [
+        ("username", const("admin")),
+        ("password", rand),
+    ])],
     "monitoring": [("monitoring", "monitoring-secrets", [
         ("admin-user", const("admin")),
         ("admin-password", rand),

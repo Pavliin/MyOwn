@@ -1,46 +1,35 @@
 #!/usr/bin/env bash
-# One-shot: creates the DNS records offsystem.fr needs for the VPS mail
-# relay (mail-relay-vps/) — A for the MX hostname, MX itself, SPF, DKIM,
-# DMARC. Reuses the same Gandi LiveDNS PUT pattern and PAT as the
-# gitops/apps/templates/gandi-dyndns.yaml CronJob (that one only ever touches the
-# wildcard/apex records; this script is the one-time complement for the
-# mail-specific ones it doesn't manage).
+# One-shot: creates the DNS records the VPS mail relay (mail-relay-vps/)
+# needs — A for the MX hostname, MX itself, SPF, DKIM, DMARC — through
+# Gandi's LiveDNS API (Gandi-specific: other providers by hand for now).
 #
-# Run this yourself, in your own terminal — it decrypts the Gandi PAT via
-# sops, which the auto-mode classifier correctly won't let Claude Code do
-# on your behalf (same boundary already hit for the WireGuard private
-# key). Confirmed with the user before writing this script: no active
-# Gandi mailbox exists on this domain, so overwriting its MX/SPF records
-# is safe.
+# Settings are parameters, nothing about one installation lives here:
+#   MYOWN_DOMAIN        domain (default: the `root` Application's `domain`)
+#   MYOWN_VPS_IP        public IPv4 of the VPS (required)
+#   MYOWN_DKIM_PUBKEY   DKIM public key, the base64 `p=` value printed by
+#                       scripts/mailu-dkim-setup.py (required)
+# The Gandi token is the cluster's own DNS-provider credential
+# (kube-system/dns-provider-credentials, GANDIV5_PERSONAL_ACCESS_TOKEN),
+# read through $KUBECTL and never displayed. Overwrites the domain's MX/SPF
+# records: make sure no other mailbox service uses this domain.
 #
 # Idempotent: Gandi's LiveDNS PUT replaces a record's value set, safe to
 # re-run.
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DOMAIN="offsystem.fr"
-VPS_IP="51.178.46.161"
-# Regenerated 2026-09-07: the original key (extracted when this script was
-# first written) had never actually been written to Mailu's persistent
-# /dkim/ path — the admin pod's DKIM_PATH lookup returned nothing, so every
-# outbound message sent through the client-facing submission ports (Android
-# app validation) was going out completely unsigned despite this DNS record
-# existing. Real domain-details-page crash traced to the same underlying
-# gap (ValueError on an unrelated empty PORTS config, found while
-# investigating) forced a pod restart, which is what surfaced the missing
-# key in the first place. New key generated via the admin UI's own
-# "Generate keys" button (Domains -> offsystem.fr) rather than by hand, so
-# it's written to the correct on-disk path automatically.
-DKIM_PUBKEY="MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtIhCVnD77B2f3/+8ppUJfhJN4kS3fmcnx0XnbqRahqIOOrOtD9OgFy1/3EVnvGl3fHNhPhnqcidrCcinb+Wzrqhujy//eDmGVR/LpReZL04cn7zrPvTfgEh/mmdfT9Iwcedn3mxxopZm7UccE85am6Gg/kitzdNRUzL2CS+AKKHPdl9IHmNKUM+tehJ9R92+H38BTOCL4n9wDqqkOew8oJJLwXZIXQyqoNKaTE4yuVxGD2UY3mk1GU0eMrcZLtzolI1/DCoyZO89nbM4+QQF3ziEDfhDEtUYHKvX4Nr9Xc9B1BRTs/wo9cPUScpu9hvrbherBRjreZMulf6fFp+54QIDAQAB"
+read -r -a K <<<"${KUBECTL:-kubectl}"
+DOMAIN="${MYOWN_DOMAIN:-$("${K[@]}" get application root -n argocd -o jsonpath='{.spec.source.helm.valuesObject.domain}')}"
+[ -n "$DOMAIN" ] || { echo "Domaine introuvable : définissez MYOWN_DOMAIN." >&2; exit 1; }
+VPS_IP="${MYOWN_VPS_IP:?Définissez MYOWN_VPS_IP (IPv4 publique du VPS).}"
+DKIM_PUBKEY="${MYOWN_DKIM_PUBKEY:?Définissez MYOWN_DKIM_PUBKEY (valeur p= donnée par scripts/mailu-dkim-setup.py).}"
 DMARC_RUA="admin@${DOMAIN}"
 
 step() { echo -e "\n\033[1;34m==> $1\033[0m"; }
 
-command -v sops >/dev/null || { echo "Manquant : sops."; exit 1; }
-
-step "Déchiffrement du token Gandi (SOPS, local, jamais transmis)"
-TOKEN="$(sops -d --extract '["stringData"]["GANDIV5_PERSONAL_ACCESS_TOKEN"]' "$REPO_ROOT/gitops/secrets/gandi-dyndns/gandi-dyndns.sops.yaml")"
+step "Jeton Gandi lu dans le cluster (jamais affiché)"
+TOKEN="$("${K[@]}" get secret dns-provider-credentials -n kube-system -o jsonpath='{.data.GANDIV5_PERSONAL_ACCESS_TOKEN}' | base64 -d)"
+[ -n "$TOKEN" ] || { echo "GANDIV5_PERSONAL_ACCESS_TOKEN absent de kube-system/dns-provider-credentials (fournisseur DNS autre que Gandi ?)." >&2; exit 1; }
 
 put_record() {
   local name="$1" type="$2" value="$3" ttl="${4:-3600}"

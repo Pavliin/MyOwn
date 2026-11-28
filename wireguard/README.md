@@ -13,16 +13,20 @@ intervenir dessus. Le placer *dans* le cluster qu'il est censé dépanner crée
 une dépendance circulaire — si le cluster est en panne, le VPN censé permettre
 d'y remédier tombe avec lui.
 
-## Contenu
+## Où est la configuration
 
-- `wg0.conf.sops.yaml` — config serveur chiffrée (clé privée serveur, pairs
-  autorisés). Générée et mise à jour par `scripts/wireguard-setup.sh`, jamais
-  éditée à la main.
+Nulle part dans ce dépôt, qui est le même pour toutes les installations. La
+référence est le fichier en place sur le serveur, `/etc/wireguard/wg0.conf`
+(clé privée du serveur, pairs autorisés), écrit et mis à jour par
+`scripts/wireguard-setup.sh`, jamais édité à la main. Une copie part dans le
+Secret `myown-backup/host-config` (`scripts/host-config-backup.sh`), compris
+dans la sauvegarde des secrets et donc dans sa copie sur clé USB
+(`manuel-admin.md`, « Sauvegarde des secrets »). Après une reprise, le script
+remet la configuration en place depuis cette copie.
 
-Les configs **clientes** (clé privée de chaque pair) ne sont jamais commitées,
-même chiffrées — écrites localement par le script hors du dépôt, à transférer
-directement à l'appareil de l'admin (cohérent avec le modèle déjà retenu pour
-les autres secrets générés à l'installation, `installation-utilisateur.md`).
+Les configs **clientes** (clé privée de chaque pair) ne sont gardées nulle
+part : écrites par le script hors du dépôt, à transférer directement à
+l'appareil de l'admin, puis à supprimer.
 
 ## Utilisation
 

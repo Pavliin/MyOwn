@@ -28,7 +28,7 @@ one-off command.
 
 Usage:
     # One-off, run by hand (Claude Code is blocked from setting it):
-    MAILU_API_TOKEN=$(sops -d gitops/secrets/mailu/mailu.sops.yaml | yq '.stringData.API_TOKEN')
+    MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
     ssh 192.168.1.143 "sudo kubectl exec -n mailu deploy/mailu-admin -- curl -s -X PATCH \\
         -H \"Authorization: Bearer $MAILU_API_TOKEN\" -H 'Content-Type: application/json' \\
         -d '{\"raw_password\": \"<a-generated-password>\"}' \\
