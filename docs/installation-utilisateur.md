@@ -31,7 +31,7 @@ Implémenté dans `scripts/install.sh` + `scripts/lib/services.sh`, mode d'emplo
 
 ## Installation indépendante — niveaux réseau, configuration, secrets (décidé le 2026-10-22)
 
-Objectif : qu'un autre foyer puisse installer MyOwn avec son propre domaine, sans dépendre de l'installation de l'auteur. État des lieux de départ (2026-10-22) : le domaine `offsystem.fr` était écrit en dur dans 26 fichiers GitOps, 12 scripts **et dans 12 secrets chiffrés** (blueprints SSO, config Tuwunel…), et tous les secrets étaient chiffrés avec la clé de l'auteur — l'installeur ne savait que réinstaller cette installation-là.
+Objectif : qu'un autre foyer puisse installer MyOwn avec son propre domaine, sans dépendre de l'installation de l'auteur. État des lieux de départ (2026-10-22) : le domaine `<domaine>` était écrit en dur dans 26 fichiers GitOps, 12 scripts **et dans 12 secrets chiffrés** (blueprints SSO, config Tuwunel…), et tous les secrets étaient chiffrés avec la clé de l'auteur — l'installeur ne savait que réinstaller cette installation-là.
 
 Principe directeur : **une installation n'exige que ce que réclament les services cochés.** Un foyer qui n'ouvre rien vers internet n'a besoin ni de DynDNS ni de redirection de ports ; le mail, lui, exige en plus un serveur relais loué.
 

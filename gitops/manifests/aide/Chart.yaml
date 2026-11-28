@@ -1,0 +1,5 @@
+apiVersion: v2
+name: aide
+description: Site d'aide de MyOwn (manuels utilisateur et admin), servi par chaque installation sur aide.<domaine>.
+type: application
+version: 1.0.0

@@ -1,0 +1,28 @@
+# Public, comme les services familiaux : l'aide doit être lisible avant
+# même la première connexion (rien de secret dedans).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aide
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+    # Même certificat sur tous les Ingress publics : une seule commande ACME
+    # (gitops/manifests/authentik-public, commentaire en tête).
+    traefik.ingress.kubernetes.io/router.tls.domains.0.main: {{ .Values.domain }}
+    traefik.ingress.kubernetes.io/router.tls.domains.0.sans: "*.{{ .Values.domain }}"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - aide.{{ .Values.domain }}
+  rules:
+    - host: aide.{{ .Values.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aide
+                port:
+                  number: 80

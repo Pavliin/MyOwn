@@ -28,6 +28,7 @@ adminSourceRanges: []
 # Applications déployées. Écrite par scripts/install.sh selon les services
 # choisis (catalogue : scripts/lib/services.sh) ; par défaut, toutes.
 apps:
+  - aide
   - argocd-access
   - authentik
   - dyndns

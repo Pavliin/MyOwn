@@ -1,0 +1,106 @@
+# Site d'aide propre à chaque installation (remplace la publication GitHub
+# Pages, retirée le 2026-11-28 : le dépôt est le même pour tous les foyers).
+# Construit au démarrage du pod, sans image maison :
+#   1. clone du dépôt à la révision suivie par root (tag en production) ;
+#   2. `<domaine>` remplacé par le domaine dans les manuels, fichier de favoris
+#      généré (scripts/generate-bookmarks.sh), site construit par MkDocs ;
+#   3. nginx sert le résultat.
+# Un redémarrage reconstruit le site ; une nouvelle révision de root aussi
+# (l'annotation ci-dessous change avec elle).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aide
+  labels:
+    app: aide
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aide
+  template:
+    metadata:
+      labels:
+        app: aide
+      annotations:
+        myown/revision: {{ .Values.revision | quote }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: clone
+          image: alpine/git:2.54.0
+          args: ["clone", "--depth", "1", "--branch", {{ required "revision" .Values.revision | quote }}, {{ required "repoURL" .Values.repoURL | quote }}, "/work/src"]
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+        - name: build
+          image: python:3.13.17-slim
+          workingDir: /work/src
+          env:
+            - name: HOME
+              value: /tmp
+            - name: DOMAIN
+              value: {{ required "domain" .Values.domain | quote }}
+            - name: MYOWN_SITE_URL
+              value: "https://aide.{{ .Values.domain }}/"
+          command:
+            - bash
+            - -ec
+            - |
+              python3 -m venv /tmp/venv
+              /tmp/venv/bin/pip install --quiet --no-cache-dir -r requirements.txt
+              # Adresses de l'installation dans les manuels (sources, avant le
+              # rendu : la coloration syntaxique découperait le texte ensuite).
+              find docs -name '*.md' -exec sed -i "s/<domaine>/${DOMAIN}/g" {} +
+              mkdir -p docs/downloads
+              bash scripts/generate-bookmarks.sh "$DOMAIN" docs/downloads/myown-favoris.html
+              /tmp/venv/bin/mkdocs build --strict --site-dir /work/site
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.30.6-alpine
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /, port: http}
+          livenessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: work
+              mountPath: /usr/share/nginx/html
+              subPath: site
+              readOnly: true
+            - {name: nginx-tmp, mountPath: /tmp}
+      volumes:
+        - {name: work, emptyDir: {sizeLimit: 512Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+        - {name: nginx-tmp, emptyDir: {sizeLimit: 16Mi}}
