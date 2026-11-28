@@ -117,10 +117,21 @@ plugin = next((p for p in plugins if p["Name"] == PLUGIN_NAME), None)
 if plugin is None:
     info("Installing Authentik SSO plugin...")
     s.post(f"{BASE}/Repositories", json=[{"Name": PLUGIN_NAME, "Url": PLUGIN_REPO_URL, "Enabled": True}]).raise_for_status()
-    s.post(
-        f"{BASE}/Packages/Installed/{PLUGIN_NAME.replace(' ', '%20')}",
-        params={"repositoryUrl": PLUGIN_REPO_URL},
-    ).raise_for_status()
+    # Retried: on a fresh install the first call can 404 (catalog not refreshed
+    # yet after adding the repository) or 500 (download host not resolved —
+    # one of the cluster resolvers refusing queries, seen 2026-11-28). Both
+    # seen in a fresh VM, both gone on a later attempt.
+    for attempt in range(1, 7):
+        r = s.post(
+            f"{BASE}/Packages/Installed/{PLUGIN_NAME.replace(' ', '%20')}",
+            params={"repositoryUrl": PLUGIN_REPO_URL},
+        )
+        if r.ok:
+            break
+        if attempt == 6:
+            r.raise_for_status()
+        info(f"Plugin install answered {r.status_code}, retrying in 15 s ({attempt}/5)...")
+        time.sleep(15)
 
     info("Restarting the Jellyfin pod (Jellyfin's own /System/Restart doesn't"
          " actually cycle the container in this deployment)...")
