@@ -1,0 +1,6 @@
+# Fournis par l'Application parente (gitops/apps) : domaine de l'installation,
+# dépôt et révision suivis par root. Le site est construit depuis cette
+# révision exacte des manuels, avec les adresses de l'installation.
+domain: ""
+repoURL: ""
+revision: ""

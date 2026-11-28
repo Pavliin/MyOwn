@@ -1,5 +1,6 @@
 site_name: MyOwn — Aide
-site_url: https://aide.offsystem.fr
+# Posé à la construction par le service d'aide (gitops/manifests/aide) : https://aide.<domaine>/.
+site_url: !ENV [MYOWN_SITE_URL, ""]
 site_description: Manuels d'utilisation et d'administration de MyOwn.
 docs_dir: docs
 repo_url: https://github.com/Pavliin/MyOwn

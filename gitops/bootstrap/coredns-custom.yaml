@@ -22,6 +22,7 @@ metadata:
   namespace: kube-system
 data:
   myown.override: |
+    rewrite name exact aide.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
     rewrite name exact authentik.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
     rewrite name exact vaultwarden.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
     rewrite name exact nextcloud.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
