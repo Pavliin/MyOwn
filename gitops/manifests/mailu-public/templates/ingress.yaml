@@ -3,7 +3,7 @@
 # or self-signed-issued Secret, incompatible with a Traefik-managed ACME
 # cert — so the chart's own Ingress stays disabled (gitops/apps/templates/mailu.yaml,
 # `ingress.enabled: false`) and this additive Ingress reuses the wildcard
-# *.offsystem.fr cert via the certresolver annotation instead, same as every
+# *.<domain> cert via the certresolver annotation instead, same as every
 # other public-facing service in this project.
 #
 # Mailu's own `front` component terminates its own TLS on the `https`

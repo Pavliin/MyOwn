@@ -37,14 +37,14 @@ spec:
             enabled: false
           sso:
             enabled: true
-            # authentik.offsystem.fr, not myown-authentik.local: Authentik
+            # authentik.<domain>, not myown-authentik.local: Authentik
             # builds its OIDC discovery document (including the
             # authorization_endpoint used for the browser redirect) from
             # the Host of whichever request fetches it — so this exact
             # hostname is what ends up in the login redirect too. Using
             # the LAN-only name here would mean external logins always
             # redirect to somewhere unreachable, even though Vaultwarden
-            # itself is reachable at vaultwarden.offsystem.fr. Resolves
+            # itself is reachable at vaultwarden.<domain>. Resolves
             # internally either way post split-horizon DNS, so no
             # performance cost for LAN-only traffic.
             #

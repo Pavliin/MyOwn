@@ -1569,3 +1569,40 @@ Quad9 refuse toute requête venant de France (`REFUSED`, EDE 18 « Service unava
 - **DynDNS** : arrive avec la prochaine version (manifeste GitOps).
 
 **Reste à vérifier par l'utilisateur** : le DNS secondaire distribué par le DHCP de la box, prévu comme repli en cas de panne de Pi-hole. S'il vaut `9.9.9.9`, ce repli ne marche plus.
+
+## Dépôt identique pour tous les foyers : plus de secrets ni de valeurs d'une installation (2026-11-28)
+
+**Règle posée par l'utilisateur** : le dépôt public doit rester le même pour toutes les installations. Rien de propre à l'une d'elles ne doit y figurer, même chiffré, même si cela coûte du travail.
+
+**Lot 1, secrets (étape 3e, `v0.1.38`)** :
+
+- **Retirés** : fichiers SOPS, `.sops.yaml`, patch KSOPS, configs WireGuard chiffrées. Leurs valeurs étaient déjà dans les Secrets du cluster ; vérification par noms de clés (en clair dans les fichiers SOPS), sans rien déchiffrer.
+- **Deux valeurs n'existaient que dans ces fichiers** :
+  - les identifiants admin d'Uptime Kuma, désormais dans `monitoring/uptime-kuma-admin` (créé depuis le fichier SOPS par l'utilisateur ; Uptime Kuma tourne dans le namespace `monitoring`) ;
+  - les configs WireGuard (`wg0`, `wg-mail0` et le côté VPS), désormais copiées dans `myown-backup/host-config` (`scripts/host-config-backup.sh`). Les trois copies ont été comparées par empreinte à leurs originaux.
+- **Bot Matrix** : watchdog, annonces et notification d'Uptime Kuma connectent le bot avec `tuwunel/tuwunel-bot` (`scripts/lib/matrix_bot.py`). Le watchdog n'a plus besoin de sops ni de clé age.
+- **Bug trouvé en testant le watchdog** : les messages laissés en attente étaient réécrits sans saut de ligne final. L'alerte suivante se serait collée au dernier message. Corrigé (`printf '%s\n'`).
+- **Garde-fou** : `scripts/check-no-secret-files.py` (hook `pre-commit`, job CI `secrets`) refuse fichiers SOPS/age, clés privées PEM et WireGuard.
+- **En prod après `v0.1.38`** : sauvegarde des secrets à 17 Secrets, copie USB à 17/17, watchdog réinstallé.
+- **Clés age détruites** (accord de l'utilisateur) :
+  - patch KSOPS retiré d'`argocd-repo-server` sur la prod et le dev (conteneur `install-ksops`, volumes `custom-tools`/`sops-age`, montages, `SOPS_AGE_KEY_FILE`, `kustomize.buildOptions`). Après un rafraîchissement complet, tous les manifestes se génèrent toujours. Ancienne configuration gardée sur le serveur, sans secret ;
+  - Secrets `argocd/sops-age` supprimés ;
+  - `keys.txt` écrasé puis supprimé sur les deux machines.
+
+  Les anciens fichiers chiffrés restés dans l'historique Git public sont donc illisibles pour de bon.
+
+**Lot 2, valeurs d'une installation dans le code** : plus de domaine, d'IP, d'adresse mail ni de prénom en dur.
+
+- **Lus dans le cluster ou passés en paramètre** :
+  - domaine : `root`, ou `MYOWN_DOMAIN` ;
+  - relais mail : `MYOWN_PFVPS_VPS_HOST`, `MYOWN_PFVPS_HOME_IP` ;
+  - VPS WireGuard : `MYOWN_WGMAIL_VPS_HOST` ;
+  - noms locaux de Pi-hole : construits depuis `MYOWN_DOMAIN` ;
+  - DNS du mail : `MYOWN_VPS_IP`, `MYOWN_DKIM_PUBKEY` ;
+  - URL de l'outpost Authentik, favoris, modules `phase5/`.
+- **Table de transport Postfix** : générée par `postfix-relay-vps-setup.sh`, plus versionnée.
+- **Label des Secrets générés** : `myown/generated` au lieu de `myown.offsystem.fr/generated`. Il n'est jamais utilisé comme sélecteur, seulement posé. `secrets-usb.sh restaurer` normalise le label des anciennes sauvegardes.
+- **Commentaires** : rendus génériques (domaine, box, serveur, IP publique, prénoms).
+- **Contrôle** : rendu Helm de toute l'arborescence GitOps identique à `master`, commentaires exceptés.
+
+**Reste (lot 3, docs)** : manuels génériques. Le journal technique, la publication de l'aide familiale (`mkdocs.yml`, `aide.<domaine>`) et `mail-relay-vps/README.md` passent dans un dépôt privé de l'auteur.

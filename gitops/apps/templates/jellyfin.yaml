@@ -75,9 +75,9 @@ spec:
           # ClusterIP: same k3s ServiceLB mechanism already proven for
           # Traefik (80/443) and Mailu's externalService (imaps/smtps) —
           # binds 8096 on the node's real interface. LAN-only, deliberately:
-          # nothing forwards 8096 from the Freebox to the internet, and
+          # nothing forwards 8096 from the home router to the internet, and
           # Pi-hole's local DNS override already resolves
-          # jellyfin.offsystem.fr straight to the mini PC's LAN IP for LAN
+          # jellyfin.<domain> straight to the server's LAN IP for LAN
           # clients, so the TV's own port probe succeeds on the very first
           # candidate (http/8096) without any app-side configuration.
           service:

@@ -172,13 +172,18 @@ restaurer() {
   local plan="$TMP/plan.json"
   "${K[@]}" get secrets -A -o json | python3 -c '
 import base64, glob, json, os, sys
-LABEL = "myown.offsystem.fr/generated"
+LABEL = "myown/generated"
 live = {s["metadata"]["namespace"] + "/" + s["metadata"]["name"]: s.get("data") or {}
         for s in json.load(sys.stdin)["items"]}
 want = {}
 for p in sorted(glob.glob(sys.argv[1] + "/export/*.json")):
     s = json.load(open(p)); md = s["metadata"]
-    labels = md.get("labels") or {}
+    labels = dict(md.get("labels") or {})
+    # Label des Secrets générés sous son nom actuel, quel que soit celui de la
+    # sauvegarde (il a changé de préfixe le 2026-11-28).
+    if any(k.endswith("/generated") for k in labels):
+        labels = {k: v for k, v in labels.items() if not k.endswith("/generated")}
+        labels[LABEL] = "true"
     want[md["namespace"] + "/" + md["name"]] = (s.get("type", "Opaque"), labels, s.get("data") or {})
 if not want:
     sys.exit("aucun Secret dans le snapshot restauré")

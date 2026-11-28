@@ -1,9 +1,9 @@
 """Ensures a Mailu domain has a real, persisted DKIM key — and proves it by
 reading it back, rather than assuming the admin UI's button did its job.
 
-Real incident this closes (2026-09-07): offsystem.fr had a DKIM DNS TXT
+Real incident this closes (2026-09-07): <domain> had a DKIM DNS TXT
 record published for weeks, but the private key had never actually been
-written to Mailu's persistent /dkim/ path on the mini PC — every outbound
+written to Mailu's persistent /dkim/ path on the server — every outbound
 message sent through the client-facing submission ports went out
 completely unsigned, silently (no error anywhere, Rspamd's vault lookup for
 the domain just came back with an empty `selectors` list). Exactly how the
@@ -18,11 +18,11 @@ Requires the Mailu admin REST API (gitops/apps/templates/mailu.yaml,
 `admin.extraEnvVars` -> `API_TOKEN`). Reaches mailu-admin directly via a
 `kubectl port-forward`, same ForwardAuth-SSO-bypass reasoning as
 mailu-promote-admin.py — this API sits behind the same gated public
-Ingress as everything else on mailu.offsystem.fr.
+Ingress as everything else on mailu.<domain>.
 
 Usage:
     export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
-    python3 mailu-dkim-setup.py offsystem.fr
+    python3 mailu-dkim-setup.py <domain>
     # Requires kubectl pointed at the right cluster/context.
 
 Prints the DNS TXT record to publish. This does NOT touch DNS itself —

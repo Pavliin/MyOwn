@@ -8,10 +8,10 @@ scope in the planning doc is explicitly "aucune écriture, aucun
 classement" — that's steps 6-7 (extraction, CalDAV/Sieve writes), not
 this one.
 
-Reaches Mailu directly on the mini PC's LAN IMAPS endpoint
-(`front.externalService`, `gitops/apps/templates/mailu.yaml`) — no port-forward or
-SSH tunnel needed, confirmed live (`openssl s_client` to
-192.168.1.143:993 presents Mailu's real Let's Encrypt chain).
+Reaches Mailu directly on the server's IMAPS endpoint
+(`front.externalService`, `gitops/apps/templates/mailu.yaml`) at
+mailu.<domain> — no port-forward or SSH tunnel needed (Mailu presents its
+real Let's Encrypt chain there).
 
 Credentials: a mailbox auto-provisioned by Mailu's SSO ForwardAuth
 (`proxyAuth.create`) gets a random internal password nobody — including
@@ -29,14 +29,14 @@ one-off command.
 Usage:
     # One-off, run by hand (Claude Code is blocked from setting it):
     MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
-    ssh 192.168.1.143 "sudo kubectl exec -n mailu deploy/mailu-admin -- curl -s -X PATCH \\
+    ssh <serveur> "sudo kubectl exec -n mailu deploy/mailu-admin -- curl -s -X PATCH \\
         -H \"Authorization: Bearer $MAILU_API_TOKEN\" -H 'Content-Type: application/json' \\
         -d '{\"raw_password\": \"<a-generated-password>\"}' \\
-        http://localhost:8080/api/v1/user/robin.chartier@offsystem.fr"
+        http://localhost:8080/api/v1/user/<prénom.nom>@<domaine>"
     # Save the password you generated — Mailu only stores its hash.
 
     export MAILU_IMAP_PASSWORD=<the password above>
-    python3 phase5/imap_connector.py robin.chartier@offsystem.fr
+    MYOWN_DOMAIN=<domaine> python3 phase5/imap_connector.py <prénom.nom>@<domaine>
 """
 
 import email.header
@@ -45,7 +45,7 @@ import imaplib
 import os
 import sys
 
-IMAP_HOST = os.environ.get("MAILU_IMAP_HOST", "192.168.1.143")
+IMAP_HOST = os.environ.get("MAILU_IMAP_HOST") or f"mailu.{os.environ.get('MYOWN_DOMAIN') or sys.exit('MYOWN_DOMAIN (ou MAILU_IMAP_HOST) est obligatoire.')}"
 IMAP_PORT = 993
 
 

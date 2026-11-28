@@ -18,14 +18,14 @@ database, not a declarative resource ArgoCD can own.
 Requires the Mailu admin REST API to be enabled (gitops/apps/templates/mailu.yaml,
 `admin.extraEnvVars` -> `API_TOKEN`, unregistered entirely otherwise). That
 API sits behind the exact same ForwardAuth-gated public Ingress as
-everything else on mailu.offsystem.fr, so a Bearer token alone can't reach
+everything else on mailu.<domain>, so a Bearer token alone can't reach
 it externally — this script reaches mailu-admin directly via a
 `kubectl port-forward`, the same bypass used manually the first time this
 gap was hit.
 
 Usage:
     export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
-    python3 mailu-promote-admin.py robin.chartier@offsystem.fr
+    python3 mailu-promote-admin.py <first.last>@<domain>
     # Requires kubectl pointed at the right cluster/context.
 
 Idempotent: does nothing (exit 0) if the account is already a global admin.

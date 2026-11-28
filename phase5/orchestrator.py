@@ -34,7 +34,7 @@ Usage:
     export TUWUNEL_ALERTBOT_TOKEN=...
     export NEXTCLOUD_APP_PASSWORD=...   # for the target user's own nc_uid
     export MAILU_IMAP_PASSWORD=...
-    export PHASE5_SSH_HOST=192.168.1.143   # mini PC; unset = dev cluster
+    export PHASE5_SSH_HOST=<serveur>   # unset = local cluster
     python3 phase5/orchestrator.py <matrix_id> <nextcloud_uid> <mailbox-email>
 """
 

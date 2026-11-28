@@ -59,7 +59,7 @@ PY
     args=()
     for f in "${files[@]}"; do args+=(--from-file="$(basename "$f")=$f"); done
     "${K[@]}" create secret generic "$NAME" -n "$NS" "${args[@]}" --dry-run=client -o json \
-      | python3 -c 'import json,sys; s=json.load(sys.stdin); s["metadata"]["labels"]={"myown.offsystem.fr/generated":"true"}; print(json.dumps(s))' \
+      | python3 -c 'import json,sys; s=json.load(sys.stdin); s["metadata"]["labels"]={"myown/generated":"true"}; print(json.dumps(s))' \
       | "${K[@]}" apply -f - >/dev/null
     echo "Secret $NS/$NAME à jour : $(cd "$TMP" && ls *.conf | tr '\n' ' ')"
     ;;

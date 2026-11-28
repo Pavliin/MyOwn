@@ -31,13 +31,14 @@
 # Usage:
 #   scripts/authentik-outpost-config.sh                              # this kubectl context, config only
 #   scripts/authentik-outpost-config.sh --bind-provider mailu         # also bind the "mailu" ProxyProvider
-#   scripts/authentik-outpost-config.sh --ssh user@host [--bind-provider mailu]   # remote (e.g. mini PC)
+#   scripts/authentik-outpost-config.sh --ssh user@host [--bind-provider mailu]   # remote (e.g. server)
 #
 # Safe to rerun (idempotent — sets the same two keys, `.add()` is a no-op if already bound).
 
 set -euo pipefail
 
-AUTHENTIK_HOST_URL="${AUTHENTIK_HOST_URL:-https://authentik.offsystem.fr}"
+# https://authentik.<domaine> ; MYOWN_DOMAIN obligatoire si AUTHENTIK_HOST_URL n'est pas donné.
+AUTHENTIK_HOST_URL="${AUTHENTIK_HOST_URL:-https://authentik.${MYOWN_DOMAIN:?Définissez MYOWN_DOMAIN (ou AUTHENTIK_HOST_URL).}}"
 
 SSH_TARGET=""
 BIND_PROVIDER=""

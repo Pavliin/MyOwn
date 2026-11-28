@@ -7,21 +7,21 @@
 # rather than duplicating the DNS-01/Gandi ACME flow for one more consumer —
 # same pattern as livekit-turn-cert-sync.
 #
-# Filters on domain.main=="mailu.offsystem.fr" first, NOT the *.offsystem.fr
+# Filters on domain.main=="mailu.<domain>" first, NOT the *.<domain>
 # wildcard other services reuse (livekit-turn-cert-sync, vaultwarden-public,
 # etc.): on the dev cluster, Traefik issued this Ingress its own individual
 # cert rather than serving the existing wildcard (confirmed live, no Ingress
 # in this repo sets the `router.tls.domains` SAN annotation that would
 # explicitly request the wildcard).
 #
-# Real gap found deploying on the mini PC (2026-08-24): this isn't actually
-# stable behavior, it's version-dependent — the mini PC's Traefik (3.7.8)
-# reuses the existing *.offsystem.fr wildcard for on-demand issuance instead
+# Real gap found deploying on the server (2026-08-24): this isn't actually
+# stable behavior, it's version-dependent — the server's Traefik (3.7.8)
+# reuses the existing *.<domain> wildcard for on-demand issuance instead
 # of requesting a redundant individual cert, unlike dev's (3.6.13), so no
-# `mailu.offsystem.fr` entry ever appears in the mini PC's acme.json at all
+# `mailu.<domain>` entry ever appears in the server's acme.json at all
 # (confirmed by dumping both clusters' acme.json directly). Falls back to
 # the wildcard cert (matched by SAN, not by main domain, since the wildcard
-# entry's own `domain.main` is the apex `offsystem.fr`) when no individual
+# entry's own `domain.main` is the apex `<domain>`) when no individual
 # cert exists, so this CronJob works correctly under either behavior instead
 # of assuming one.
 #

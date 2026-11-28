@@ -1,6 +1,6 @@
 # Real gap found live testing the actual SSO login (not just curl): after
 # Authentik authenticates the user, it redirects the browser to
-# https://mailu.offsystem.fr/outpost.goauthentik.io/callback?code=...&state=...
+# https://mailu.<domain>/outpost.goauthentik.io/callback?code=...&state=...
 # so the *embedded outpost* itself can complete the OAuth exchange and set
 # its session cookie — this request must reach Authentik, not Mailu's own
 # `front`. A plain Ingress can't express this: it has no way to route a

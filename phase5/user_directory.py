@@ -26,7 +26,7 @@ drift from what's actually synced into Nextcloud, because each service
 only pulls the claim at its *own* last login, not continuously. Confirmed
 live on the dev cluster: `akadmin`'s Authentik email was still the
 pre-bootstrap-fix default `root@example.com`, while Nextcloud's
-`user_oidc` account still held the earlier `chartier.ro@gmail.com` value
+`user_oidc` account still held the earlier `<ancienne adresse>` value
 synced at an older login — the two had quietly diverged. Matching
 Authentik's *current* email against Nextcloud's would have silently
 resolved nothing for that account. Resolved by fixing the drift as a
@@ -38,7 +38,7 @@ silently ignoring it, so a future drift doesn't fail silently either.
 Mailu mailbox: no lookup exists yet for "does this mailbox really exist" —
 this only checks whether the Authentik email's domain is one Mailu
 manages (`MAILU_DOMAIN`), which is a real limitation: a user whose
-Authentik email hasn't yet been switched to an `@offsystem.fr` address
+Authentik email hasn't yet been switched to an `@<domaine>` address
 (the roadmap's "migration progressive des correspondants") resolves to no
 mailbox at all, correctly, but a user whose email *looks* right and simply
 hasn't logged into Mailu yet (so `proxyAuth.create` hasn't auto-provisioned
@@ -49,7 +49,7 @@ mailbox, not added here to avoid a premature dependency on
 MAILU_API_TOKEN for a step that doesn't strictly need it yet.
 
 Usage:
-    python3 phase5/user_directory.py
+    MYOWN_DOMAIN=<domaine> python3 phase5/user_directory.py
     # Requires kubectl pointed at the right cluster/context.
 
     # One-off fix for the email-drift gap found above (dev cluster only,
@@ -57,7 +57,7 @@ Usage:
     kubectl exec -n authentik deploy/authentik-server -- ak shell -c '
     from authentik.core.models import User
     u = User.objects.get(username="akadmin")
-    u.email = "chartier.ro@gmail.com"
+    u.email = "<adresse à jour>"
     u.save()
     print("email now:", u.refresh_from_db() or u.email)
     '
@@ -67,6 +67,7 @@ writes. Safe to run repeatedly.
 """
 
 import json
+import os
 import sys
 
 import requests
@@ -80,11 +81,12 @@ NEXTCLOUD_NAMESPACE = "nextcloud"
 NEXTCLOUD_SERVICE = "svc/nextcloud"
 NEXTCLOUD_LOCAL_PORT = 18099
 
-# offsystem.fr, not a per-service *.offsystem.fr hostname: this is the
-# Matrix server_name (fixed since the 2026-09-23 federation migration) and
-# the domain Mailu manages for mailboxes — same value, two different roles.
-MATRIX_SERVER_NAME = "offsystem.fr"
-MAILU_DOMAIN = "offsystem.fr"
+# The installation's domain (`domain` value of gitops/apps), not a per-service
+# <service>.<domain> hostname: it is both the Matrix server_name and the
+# domain Mailu manages for mailboxes — same value, two different roles.
+DOMAIN = os.environ.get("MYOWN_DOMAIN") or sys.exit("MYOWN_DOMAIN est obligatoire (domaine de l'installation).")
+MATRIX_SERVER_NAME = DOMAIN
+MAILU_DOMAIN = DOMAIN
 
 # AnonymousUser is Authentik's own internal pseudo-user, never a real
 # person. internal_service_account covers outpost accounts (e.g.
@@ -170,13 +172,13 @@ def build_directory() -> list[dict]:
         email = u["email"]
         matrix_id = f"@{username}:{MATRIX_SERVER_NAME}"
         if "@" in username:
-            # Real case found live against the mini PC: one Authentik
+            # Real case found live against the server: one Authentik
             # account has its username set to a full email address
             # (likely an onboarding mistake — every other real account has
             # a short, plain username). Matrix's historical user ID
             # grammar doesn't allow "@" in the localpart, so
             # f"@{username}:{server}" here would silently produce a
-            # malformed, unusable ID (e.g. "@chris22@offsystem.fr:offsystem.fr")
+            # malformed, unusable ID (e.g. "@chris22@<domaine>:<domaine>")
             # instead of failing loudly. Flag it instead of guessing — not
             # something this script should try to fix (it'd mean renaming
             # a real person's Authentik account).

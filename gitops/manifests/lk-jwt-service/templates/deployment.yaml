@@ -30,10 +30,10 @@ spec:
             # "ServerUnreachable" — curl/API tests never exercised this
             # value since they only cover the JWT-issuing side, not what
             # gets handed back to a real browser.
-            # offsystem.fr, not myown-livekit.local: this is what actually
+            # <domain>, not myown-livekit.local: this is what actually
             # gets handed to the browser for the real media connection —
             # a remote family member's client needs a hostname it can
-            # reach, matching the RTC media port-forward on the Freebox
+            # reach, matching the RTC media port-forward on the home router
             # (see notes-techniques.md, "Nom de domaine réel + Let's Encrypt").
             - name: LIVEKIT_URL
               value: wss://livekit.{{ .Values.domain }}
@@ -51,14 +51,14 @@ spec:
             # new LiveKit rooms and delegate delayed leave events, not
             # just join existing rooms) — matched against the Matrix
             # *server_name* of the requesting user (the part after ':' in
-            # @robin:offsystem.fr), not the hosting domain
-            # (tuwunel.offsystem.fr). Was still myown-tuwunel.local after
+            # @<user>:<domain>), not the hosting domain
+            # (tuwunel.<domain>). Was still myown-tuwunel.local after
             # the 2026-08-23 server_name migration, silently downgrading
             # every real user to "restricted".
             - name: LIVEKIT_FULL_ACCESS_HOMESERVERS
               value: {{ .Values.domain }}
-            # No CA override, no TLS-verify bypass: offsystem.fr and
-            # tuwunel.offsystem.fr serve the Let's Encrypt wildcard, which
+            # No CA override, no TLS-verify bypass: <domain> and
+            # tuwunel.<domain> serve the Let's Encrypt wildcard, which
             # the image's own system bundle trusts. The dev-era
             # SSL_CERT_FILE (mkcert CA) would now *break* verification —
             # it replaces the system roots rather than adding to them

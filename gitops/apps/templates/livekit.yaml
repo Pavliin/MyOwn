@@ -59,7 +59,7 @@ spec:
               # local test render + live pod before writing this.
               use_external_ip: true
               # Real bug found live (2026-08-22), external call test: the
-              # Freebox doesn't support UDP hairpin NAT (TCP/443 hairpin
+              # home router doesn't support UDP hairpin NAT (TCP/443 hairpin
               # already validated earlier, UDP is a separate router
               # capability). LiveKit's default self-ping validation of its
               # own STUN-discovered public IP times out ("context
@@ -70,7 +70,7 @@ spec:
               # upstream specifically for this NAT class:
               # "enable this when SFU is behind NAT that does not allow
               # self-ping". Confirmed fixed live: STUN-discovered
-              # 82.67.34.121 correctly appears in the advertised candidate
+              # the public IP correctly appears in the advertised candidate
               # list once this is set.
               skip_external_ip_validation: true
             # No TURN server was configured at all before this (2026-08-22)
@@ -98,7 +98,7 @@ spec:
           # second LoadBalancer Service on port 443 — colliding with
           # Traefik's own LoadBalancer Service already on that port via
           # k3s's ServiceLB. Not needed at all here: the pod's own
-          # hostNetwork binding + the Freebox port-forward already expose
+          # hostNetwork binding + the home router port-forward already expose
           # 5349 directly, no Service/LoadBalancer layer required (same
           # pattern as the existing 7881/7882 RTC ports).
           turnLoadbalancer:

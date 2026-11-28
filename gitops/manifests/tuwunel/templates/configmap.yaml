@@ -13,7 +13,7 @@ data:
     # to boot on a server_name change, Tuwunel/Continuwuity's own docs say
     # "THIS CANNOT BE CHANGED AFTER WITHOUT A DATABASE WIPE") — this was a
     # real reset: Restic backup taken first, then a full wipe of the data
-    # PVC, both real accounts (@robin, @kate) and the alert bot re-onboarded
+    # PVC, both real accounts (both real accounts) and the alert bot re-onboarded
     # fresh afterward. Apex domain, not a subdomain like tuwunel.{{ .Values.domain }}:
     # both Tuwunel/Continuwuity's and Dendrite's own docs recommend this for
     # a from-scratch choice — cleaner IDs (@user:{{ .Values.domain }}, not exposing

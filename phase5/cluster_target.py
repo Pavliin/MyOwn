@@ -5,16 +5,16 @@ directly, so switching target is one env var, not a per-module edit.
 
 Default: local `kubectl` context (the dev k3d cluster, `k3d-myown-dev`).
 Set `PHASE5_SSH_HOST` to route every call through
-`ssh <host> sudo kubectl ...` instead — needed for the mini PC, which has
+`ssh <host> sudo kubectl ...` instead — needed for the server, which has
 no local kubectl context on this machine, only SSH (confirmed working,
-passwordless sudo already granted per the mini PC bootstrap). Real reason
+passwordless sudo already granted per the server bootstrap). Real reason
 this exists: dev's own Mailu started crash-looping partway through Phase 5
-step 3 testing, so steps 4 onward target the mini PC's already-working
+step 3 testing, so steps 4 onward target the server's already-working
 Mailu/Nextcloud/Tuwunel instead — this module is what makes that a one-line
 switch rather than a rewrite.
 
 Usage:
-    export PHASE5_SSH_HOST=192.168.1.143   # mini PC; unset = local dev cluster
+    export PHASE5_SSH_HOST=<serveur>   # unset = local cluster
 """
 
 import base64
@@ -71,7 +71,7 @@ def port_forward(namespace: str, service: str, remote_port: int, local_port: int
         # Real bug hit live: an earlier run's remote `kubectl port-forward`
         # survived (killed by a signal — e.g. `timeout` — that never let
         # this function's own `finally` run), left port_forward listening
-        # on the mini PC, and blocked every later attempt at the same port
+        # on the server, and blocked every later attempt at the same port
         # with a confusing "never became reachable". Best-effort pkill of
         # any matching leftover before starting a fresh one, so a stale
         # process from one run can't block the next.
