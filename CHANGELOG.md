@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.38](https://github.com/Pavliin/MyOwn/compare/v0.1.37...v0.1.38) (2026-11-28)
+
+### Fonctionnalités
+
+* **backup:** off-machine copy of the secrets backup on a USB key ([d6bc771](https://github.com/Pavliin/MyOwn/commit/d6bc771e99f63e6fd7242c666f081a7dda724bde))
+* **backup:** restore the secrets from the USB key on a new server ([2dfee4e](https://github.com/Pavliin/MyOwn/commit/2dfee4e6124f510180f02c3230239a4b4149162a))
+* **secrets:** no secret files in the repo, not even encrypted ([4b4d308](https://github.com/Pavliin/MyOwn/commit/4b4d3083458d4916c78bd5bbaacb0458e97814f3))
+
+### Correctifs
+
+* **authentik:** apply default blueprints before ours on fresh installs ([f9cccc1](https://github.com/Pavliin/MyOwn/commit/f9cccc16f81f3b6cacc22c3d2b368f83064c3b0d))
+* **dns:** replace Quad9 with Google next to Cloudflare ([d2d5c42](https://github.com/Pavliin/MyOwn/commit/d2d5c4289276fca92c5b603b74d0f3454cc20d84))
+* **install:** work around AppArmor blocking signals in containers ([c32e1e2](https://github.com/Pavliin/MyOwn/commit/c32e1e231f3eb05df9418e0f9497d9522c40df31))
+* **jellyfin:** retry the SSO plugin install ([14534f4](https://github.com/Pavliin/MyOwn/commit/14534f48510a80acf28c1071de91539f271e16e4))
+* **nextcloud:** add a startup probe covering major-upgrade migrations ([ead1417](https://github.com/Pavliin/MyOwn/commit/ead14173863ef1487f464b30238f50babc64da94))
+
+### Documentation
+
+* **authentik:** document OIDC client secret rotation ([aeab4cb](https://github.com/Pavliin/MyOwn/commit/aeab4cb7a300c444862eedef29f2783fcb0ab694))
+* bring CLAUDE.md current state up to date (step 5 design validated) ([8353b9c](https://github.com/Pavliin/MyOwn/commit/8353b9c71d654c04cf97fae86218b49067b0bfaa))
+* disk-loss recovery procedure, validated in a fresh VM ([f6b8c51](https://github.com/Pavliin/MyOwn/commit/f6b8c51fac941467aca756f20a21784b509f6e43))
+* **jellyfin:** record the 12.4 production validation ([4c0e55d](https://github.com/Pavliin/MyOwn/commit/4c0e55dbf3b2c645c503628e542e8bcced1196d3))
+* **nextcloud:** document the 35 upgrade incident in production ([bb61305](https://github.com/Pavliin/MyOwn/commit/bb61305281bc7ef6e005f2ed260baf19b4b4f02b))
+* record the Immich admin untangling on prod ([ce34056](https://github.com/Pavliin/MyOwn/commit/ce340566a91c7f972c30e126612ab6e089b8e61d))
+* record the USB copy of the secrets backup on prod ([d1e7df5](https://github.com/Pavliin/MyOwn/commit/d1e7df54fe09eeba0af0bc1cefdc8745c1de4534))
+* step 5 implemented, released and migrated on prod ([87760af](https://github.com/Pavliin/MyOwn/commit/87760af19f5da6aedd179efc458a63d7b94bd8d1))
 ## [0.1.37](https://github.com/Pavliin/MyOwn/compare/v0.1.36...v0.1.37) (2026-11-28)
 
 ### Fonctionnalités
