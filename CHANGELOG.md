@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.39](https://github.com/Pavliin/MyOwn/compare/v0.1.38...v0.1.39) (2026-11-28)
+
+### Fonctionnalités
+
+* **aide:** serve the help site from each installation ([5524f04](https://github.com/Pavliin/MyOwn/commit/5524f04cab6a540e7840e435160eec02650433cf))
+
+### Documentation
+
+* **aide:** document the help site served by each installation ([56e0eda](https://github.com/Pavliin/MyOwn/commit/56e0edab2cb21a52050b505f9f80805e1b3b6388))
+* no value of one installation left in the docs ([1d38fb8](https://github.com/Pavliin/MyOwn/commit/1d38fb80ab7253146e90d9e3fcb4d03cfc114ce6))
 ## [0.1.38](https://github.com/Pavliin/MyOwn/compare/v0.1.37...v0.1.38) (2026-11-28)
 
 ### Fonctionnalités
