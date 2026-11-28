@@ -10,7 +10,7 @@
 # target host, never via an automated tool.
 #
 # Non-negotiable safeguard (roadmap.md Phase 4): the router's DHCP must
-# hand out a secondary fallback DNS (1.1.1.1 / 9.9.9.9) alongside this
+# hand out a secondary fallback DNS (1.1.1.1 / 8.8.8.8) alongside this
 # host's IP, so a Pi-hole outage degrades ad-blocking rather than cutting
 # internet access for the whole house. That's a router-side step, not
 # something this script can do.
@@ -30,7 +30,7 @@
 #   MYOWN_PIHOLE_TZ          default "Europe/Paris"
 #   MYOWN_PIHOLE_UPSTREAMS   semicolon-separated upstream resolvers Pi-hole
 #                            queries after filtering, default
-#                            "1.1.1.1;9.9.9.9" (same resolvers already
+#                            "1.1.1.1;8.8.8.8" (same resolvers already
 #                            used as the router's DHCP fallback)
 #   MYOWN_PIHOLE_ADMIN_PASSWORD  admin password; random if unset (written
 #                            once to $HOME/myown-pihole-admin-password.txt,
@@ -54,7 +54,7 @@ IMAGE_TAG="${MYOWN_PIHOLE_IMAGE_TAG:-2026.07.2}"
 WEB_PORT="${MYOWN_PIHOLE_WEB_PORT:-8081}"
 DATA_DIR="${MYOWN_PIHOLE_DATA_DIR:-/opt/myown-pihole/etc-pihole}"
 TZ_VALUE="${MYOWN_PIHOLE_TZ:-Europe/Paris}"
-UPSTREAMS="${MYOWN_PIHOLE_UPSTREAMS:-1.1.1.1;9.9.9.9}"
+UPSTREAMS="${MYOWN_PIHOLE_UPSTREAMS:-1.1.1.1;8.8.8.8}"
 LOCAL_HOSTS="${MYOWN_PIHOLE_LOCAL_HOSTS:-authentik.offsystem.fr vaultwarden.offsystem.fr nextcloud.offsystem.fr immich.offsystem.fr tuwunel.offsystem.fr jellyfin.offsystem.fr livekit.offsystem.fr livekit-jwt.offsystem.fr status.offsystem.fr mailu.offsystem.fr uptime.offsystem.fr argocd.offsystem.fr grafana.offsystem.fr ollama.offsystem.fr}"
 
 step() { echo -e "\n\033[1;34m==> $1\033[0m"; }
@@ -157,5 +157,5 @@ fi
 echo ""
 echo "Vérification : sudo docker logs -f $CONTAINER_NAME"
 echo "Rappel garde-fou non négociable (roadmap.md) : configurer un DNS secondaire de repli"
-echo "(1.1.1.1 / 9.9.9.9) au niveau du DHCP du routeur avant toute bascule réseau complète —"
+echo "(1.1.1.1 / 8.8.8.8) au niveau du DHCP du routeur avant toute bascule réseau complète —"
 echo "une panne de ce conteneur ne doit jamais couper l'accès internet de toute la maison."

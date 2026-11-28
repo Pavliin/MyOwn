@@ -57,7 +57,7 @@ spec:
             - name: SERVER_ENABLED
               value: "no"
             - name: RESOLVER_ADDRESS
-              value: "9.9.9.9:53"
+              value: "1.1.1.1:53"
             - name: DATADIR
               value: /updater/data
           volumeMounts:
