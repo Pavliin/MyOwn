@@ -8,6 +8,23 @@ data:
     metadata:
       name: Account Recovery
     entries:
+      # Apply Authentik's own default blueprints first: on a fresh install the
+      # order is otherwise arbitrary. Found 2026-11-28 in a fresh VM — this
+      # blueprint ran before « Default - Brand », created the authentik-default
+      # brand without default: true nor its default flows, and Authentik's
+      # blueprint then failed (« domain must be unique »): no default brand,
+      # so no recovery flow found by myown-admin init. Same mechanism as
+      # Authentik's own blueprints (metaapplyblueprint, required: false).
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - Brand
+          required: false
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - Password change flow
+          required: false
       # Real gap found live (2026-08-24): the original version of this
       # flow (reusing only default-password-change-prompt/-write, no
       # identification) was deliberately admin-link-only — self-service
