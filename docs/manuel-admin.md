@@ -29,10 +29,10 @@ plus rien à ajouter dans `/etc/hosts` :
 
 | Outil | Adresse |
 |---|---|
-| ArgoCD | `https://argocd.offsystem.fr` |
-| Grafana | `https://grafana.offsystem.fr` |
-| Admin Uptime Kuma | `https://uptime.offsystem.fr` |
-| Ollama (API) | `https://ollama.offsystem.fr` |
+| ArgoCD | `https://argocd.<domaine>` |
+| Grafana | `https://grafana.<domaine>` |
+| Admin Uptime Kuma | `https://uptime.<domaine>` |
+| Ollama (API) | `https://ollama.<domaine>` |
 
 Depuis internet, ces noms existent (le DNS public couvre tout le domaine)
 mais Traefik répond **403** : seules les adresses du réseau local, du VPN
@@ -44,14 +44,14 @@ sans DNS — ces noms se résolvent donc vers l'adresse publique et reçoivent
 Pi-hole comme DNS (`scripts/wireguard-setup.sh`, à faire). En attendant, à
 distance : `kubectl port-forward` via SSH dans le tunnel.
 
-La page d'état publique, `https://status.offsystem.fr`, ne montre que l'état
+La page d'état publique, `https://status.<domaine>`, ne montre que l'état
 des services — l'administration d'Uptime Kuma n'y est pas accessible.
 
 ## Enrôlement — ajouter un utilisateur
 
-1. **Authentik** (<https://authentik.offsystem.fr/if/admin/>) → Répertoire →
+1. **Authentik** (`https://authentik.<domaine>/if/admin/`) → Répertoire →
    Utilisateurs → Créer. Si un accès Mailu est prévu, saisir directement
-   l'email définitif en `@offsystem.fr` — le changer plus tard demande une
+   l'email définitif en `@<domaine>` — le changer plus tard demande une
    manipulation admin en plus (voir Mailu ci-dessous). **Username : un seul
    mot, sans espace** (ex. `prenomnom`, pas `Prénom Nom`) — sert tel quel
    d'identifiant Tuwunel/LiveKit à la première connexion SSO, voir la section
@@ -75,7 +75,7 @@ des services — l'administration d'Uptime Kuma n'y est pas accessible.
 
    | Service | Point d'attention |
    |---|---|
-   | Mailu | Refuse la connexion tant que l'email Authentik n'est pas en `@offsystem.fr` (erreur avec `domain=...`). |
+   | Mailu | Refuse la connexion tant que l'email Authentik n'est pas en `@<domaine>` (erreur avec `domain=...`). |
    | Tuwunel | ID Matrix illisible (`@ai2f-…`) si le username Authentik contient une espace ou un accent — voir la section Tuwunel. |
    | Tous | Le compte SSO créé n'a **pas** les droits admin — normal pour un utilisateur. Un admin se nomme par le groupe `myown-admins` (section suivante). |
 
@@ -83,9 +83,9 @@ des services — l'administration d'Uptime Kuma n'y est pas accessible.
    à l'installation par des comptes techniques : rien à surveiller pour les
    comptes suivants.
 
-6. Envoyer le [fichier de favoris](https://aide.offsystem.fr/downloads/myown-favoris.html){: download="myown-favoris.html" }
+6. Envoyer le [fichier de favoris](https://aide.<domaine>/downloads/myown-favoris.html){: download="myown-favoris.html" }
    et le lien du [manuel utilisateur](manuel-utilisateur.md) — ou simplement
-   le lien de [l'accueil](https://aide.offsystem.fr), qui pointe déjà vers
+   le lien de [l'accueil](https://aide.<domaine>), qui pointe déjà vers
    les deux.
 
 ## Comptes et droits d'admin (`myown-admin`)
@@ -148,7 +148,7 @@ s'était arrêtée.
 
 ## Authentik — identité (SSO)
 
-- **Admin** : <https://authentik.offsystem.fr/if/admin/>
+- **Admin** : `https://authentik.<domaine>/if/admin/`
 - **Compte de secours** (bootstrap, à utiliser si plus aucun admin ne peut se
   connecter) : utilisateur `akadmin`, identifiants dans le Secret
   `authentik/authentik-secrets`
@@ -180,7 +180,7 @@ s'était arrêtée.
 
 ## ArgoCD — déploiement GitOps
 
-- **URL** : `https://argocd.offsystem.fr` (LAN/VPN uniquement)
+- **URL** : `https://argocd.<domaine>` (LAN/VPN uniquement)
 - **Mot de passe** : Secret `argocd/argocd-initial-admin-secret` →
   `password` (utilisateur `admin`)
 - La page d'accueil liste toutes les `Application` — vert
@@ -206,7 +206,7 @@ s'était arrêtée.
 
 ## Grafana — métriques du cluster
 
-- **URL** : `https://grafana.offsystem.fr` (LAN/VPN uniquement)
+- **URL** : `https://grafana.<domaine>` (LAN/VPN uniquement)
 - **Mot de passe** : Secret `monitoring/monitoring-secrets` →
   `admin-password`
 - ~29 tableaux de bord préconfigurés (menu **Dashboards**), rien à
@@ -214,7 +214,7 @@ s'était arrêtée.
 
 ## Vaultwarden — mots de passe
 
-- **Panneau admin** : <https://vaultwarden.offsystem.fr/admin>
+- **Panneau admin** : `https://vaultwarden.<domaine>/admin`
 - **Jeton** : Secret `vaultwarden/vaultwarden-secrets` →
   `ADMIN_TOKEN`
 - **Actions courantes** : inviter/désactiver un compte, diagnostics serveur.
@@ -270,7 +270,7 @@ s'était arrêtée.
   comme des messages (voir la documentation Tuwunel). `myown-admin sync`
   y fait entrer les membres de `myown-admins` et en fait sortir les autres.
 - **Identifiant Matrix illisible après la première connexion SSO**
-  (`@ai2f-xt4jrh-vxtx:offsystem.fr` au lieu de `@prenomnom:offsystem.fr`) :
+  (`@ai2f-xt4jrh-vxtx:<domaine>` au lieu de `@prenomnom:<domaine>`) :
   le username Authentik contenait un espace (ou un caractère non permis dans
   un ID Matrix — accent, ponctuation…). Tuwunel rejette silencieusement ce
   claim et retombe sur un identifiant généré à partir d'un hash, sans erreur
@@ -303,19 +303,19 @@ s'était arrêtée.
 
 ## Mailu — courrier électronique
 
-- **Panneau admin** : <https://mailu.offsystem.fr/admin>, avec votre
+- **Panneau admin** : `https://mailu.<domaine>/admin`, avec votre
   propre compte SSO — à condition qu'il ait été promu admin. Tout
-  `mailu.offsystem.fr` passe par Authentik : le compte bootstrap ne peut
+  `mailu.<domaine>` passe par Authentik : le compte bootstrap ne peut
   pas s'y connecter par cette adresse. Les membres de `myown-admins` sont
   promus par `myown-admin sync --apply` (après leur première connexion SSO,
   qui crée leur boîte). Pour un autre compte, à la main :
 
   ```bash
   export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
-  python3 scripts/mailu-promote-admin.py <email>@offsystem.fr
+  python3 scripts/mailu-promote-admin.py <email>@<domaine>
   ```
 
-- **Compte de secours** (bootstrap) : `admin@offsystem.fr`, mot de passe
+- **Compte de secours** (bootstrap) : `admin@<domaine>`, mot de passe
   dans le Secret `mailu/mailu-secrets` →
   `initial-account-password`. Joignable uniquement en contournant
   l'Ingress public (`kubectl port-forward` vers `mailu-admin`), pas via
@@ -323,13 +323,13 @@ s'était arrêtée.
 - **Actions courantes** : gestion des domaines/alias, consultation des
   files d'attente et du filtrage anti-spam.
 - **DKIM** : la clé privée vit sur le volume persistant de Mailu
-  (`/dkim/offsystem.fr.dkim.key`), **pas** dans un Secret du cluster — un
+  (`/dkim/<domaine>.dkim.key`), **pas** dans un Secret du cluster — un
   enregistrement DNS publié ne garantit pas qu'elle existe encore. En cas
   de doute (mails classés en spam, `dkim=none` dans les en-têtes reçus) :
-  `python3 scripts/mailu-dkim-setup.py offsystem.fr` (même `MAILU_API_TOKEN`)
+  `python3 scripts/mailu-dkim-setup.py <domaine>` (même `MAILU_API_TOKEN`)
   la régénère si absente et la relit depuis le disque — détail dans
   `manuel-installation.md` §19.
-- Une adresse `@offsystem.fr` est créée automatiquement pour chaque compte
+- Une adresse `@<domaine>` est créée automatiquement pour chaque compte
   Authentik dont l'email est déjà sur ce domaine — pas de création manuelle
   nécessaire une fois l'email corrigé côté Authentik.
 - **Carnet d'adresses (rcmcarddav)** : déjà activé par défaut dans l'image
@@ -347,11 +347,11 @@ s'était arrêtée.
 
 ## Uptime Kuma — supervision
 
-- **Admin** (LAN/VPN) : `https://uptime.offsystem.fr` — identifiants
+- **Admin** (LAN/VPN) : `https://uptime.<domaine>` — identifiants
   dans le Secret `monitoring/uptime-kuma-admin`
   (`username` / `password`).
 - **Page publique** (lecture seule, pour la famille) :
-  <https://status.offsystem.fr>
+  `https://status.<domaine>`
 - Ajout d'un moniteur ou modification de la page de statut : configurés via
   `scripts/uptime-kuma-setup.py` plutôt qu'à la main, pour rester
   reproductible après une recréation du cluster.
@@ -396,7 +396,7 @@ Supprimer les deux fichiers ensuite.
 - Volontairement **hors GitOps et hors k3s** (conteneur Docker sur l'hôte,
   `scripts/pihole-setup.sh`) — voir `architecture.md` §6. Pas de
   sauvegarde Restic dédiée (décision explicite, voir `notes-techniques.md`).
-- **Limitation connue** : le DNS IPv6 annoncé par la Freebox (RA) n'est
+- **Limitation connue** : le DNS IPv6 annoncé par la box (RA) n'est
   pas redirigé — les appareils IPv6 natifs peuvent échapper au filtrage
   pour les domaines avec enregistrement AAAA.
 
@@ -421,7 +421,7 @@ Supprimer les deux fichiers ensuite.
   l'appareil photo du téléphone).
 - **Limitation actuelle** : seul l'usage en LAN a été validé ; l'accès
   depuis l'extérieur demande encore une redirection de port sur la
-  Freebox.
+  box.
 
 ## Watchdog — redémarrage automatique de k3s
 

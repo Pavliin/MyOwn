@@ -32,3 +32,6 @@ Thumbs.db
 # Claude Code — settings locaux, propres à la machine
 .claude/settings.local.json
 
+
+# Contexte de session propre à une installation (importe un dépôt privé)
+CLAUDE.local.md

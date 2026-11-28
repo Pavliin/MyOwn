@@ -302,7 +302,7 @@ kubectl rollout restart deployment traefik -n kube-system
 
 **Changer de jeton** (rotation) : remplacer la valeur dans les deux Secrets, puis redémarrer Traefik et `dyndns` (`manuel-admin.md`).
 
-**Port-forward Freebox** (niveau C) — `mafreebox.freebox.fr` → Paramètres avancés → **Gestion des ports** → rediriger vers l'IP LAN du mini PC les ports listés par l'installeur : 443/tcp pour les services web (jamais 80, inutile pour DNS-01), plus ceux de LiveKit et Mailu s'ils sont installés.
+**Port-forward box** (niveau C) — `mafreebox.freebox.fr` → Paramètres avancés → **Gestion des ports** → rediriger vers l'IP LAN du mini PC les ports listés par l'installeur : 443/tcp pour les services web (jamais 80, inutile pour DNS-01), plus ceux de LiveKit et Mailu s'ils sont installés.
 
 **Vérification** :
 
@@ -313,8 +313,8 @@ echo | openssl s_client -connect <IP mini PC>:443 -servername <sous-domaine> 2>/
 
 **SSO vers les hostnames publics** — pour qu'une connexion SSO externe aboutisse (pas juste que la page charge), deux étapes supplémentaires par service intégré (Vaultwarden, Nextcloud, Immich, Tuwunel, Jellyfin) :
 
-- **DNS split-horizon d'abord** (`gitops/bootstrap/coredns-custom.yaml`, bloc `offsystem.override`) : sans ça, les appels serveur-à-serveur vers Authentik sortiraient par la Freebox pour revenir dessus. Réappliquer + `kubectl rollout restart deployment coredns -n kube-system`.
-- Basculer `authority`/`discoveryuri`/`issuer_url` de chaque service vers `authentik.offsystem.fr` (jamais `myown-authentik.local` — Authentik reflète le `Host` de la requête de découverte dans la redirection de connexion elle-même). **Jamais `server_name` pour Tuwunel** — seuls `issuer_url`/`callback_url`.
+- **DNS split-horizon d'abord** (`gitops/bootstrap/coredns-custom.yaml`, bloc `myown.override`) : sans ça, les appels serveur-à-serveur vers Authentik sortiraient par la box pour revenir dessus. Réappliquer + `kubectl rollout restart deployment coredns -n kube-system`.
+- Basculer `authority`/`discoveryuri`/`issuer_url` de chaque service vers `authentik.<domaine>` (jamais `myown-authentik.local` — Authentik reflète le `Host` de la requête de découverte dans la redirection de connexion elle-même). **Jamais `server_name` pour Tuwunel** — seuls `issuer_url`/`callback_url`.
 - Ajouter (pas remplacer, sauf Tuwunel dont `callback_url` est un champ unique) une entrée `redirect_uris` par blueprint Authentik pour le nouveau callback public.
 
 Voir `notes-techniques.md`, section "Migration SSO vers les hostnames publics", pour les bugs réels rencontrés par service (Vaultwarden : réassociation SQLite nécessaire ; Jellyfin : `ForceHttpsRedirect`).
@@ -325,9 +325,9 @@ Voir `notes-techniques.md`, section "Migration SSO vers les hostnames publics", 
 
 Une fois le domaine réel en place (section 16), LiveKit peut être ouvert à l'extérieur pour de vrais appels multi-appareils, pas seulement un test LAN.
 
-**1. Config applicative** — `well_known.livekit_url` (`tuwunel.toml`) et `LIVEKIT_URL` (`lk-jwt-service`) vers `livekit(-jwt).offsystem.fr`. Piège trouvé en conditions réelles seulement (`curl` ne le détecte pas) : `well_known.client` de `tuwunel.toml` doit *lui aussi* pointer vers l'hôte public, sinon un client externe échoue à la toute première étape ("we couldn't reach this homeserver") — `well_known.server` (fédération) reste volontairement sur le nom LAN, sujet distinct.
+**1. Config applicative** — `well_known.livekit_url` (`tuwunel.toml`) et `LIVEKIT_URL` (`lk-jwt-service`) vers `livekit(-jwt).<domaine>`. Piège trouvé en conditions réelles seulement (`curl` ne le détecte pas) : `well_known.client` de `tuwunel.toml` doit *lui aussi* pointer vers l'hôte public, sinon un client externe échoue à la toute première étape ("we couldn't reach this homeserver") — `well_known.server` (fédération) reste volontairement sur le nom LAN, sujet distinct.
 
-**2. Port-forward Freebox supplémentaires** — en plus du 443/tcp de la section 16 :
+**2. Port-forward box supplémentaires** — en plus du 443/tcp de la section 16 :
 
 - `7881/tcp` et `7882/udp` — média RTC direct (déjà nécessaires pour LiveKit en général, cf. section 4).
 - `5349/tcp` — TURN/TLS, nécessaire dès qu'un client est derrière un NAT qui bloque la connexion directe (quasi systématique en mobile). Sans lui, les appels échouent silencieusement uniquement pour certains clients (`removing participant without connection` dans les logs `livekit-sfu`) — pas une erreur visible côté configuration.
@@ -336,7 +336,7 @@ Une fois le domaine réel en place (section 16), LiveKit peut être ouvert à l'
 
 **4. `livekit-turn-cert-sync`** (`gitops/apps/templates/livekit-turn-cert-sync.yaml`) — entièrement automatique une fois synchronisé par ArgoCD, aucune étape manuelle : `CronJob` quotidien qui extrait le certificat wildcard directement depuis l'`acme.json` de Traefik et le republie en `Secret` dans `livekit`.
 
-**Prérequis côté Tuwunel : un `server_name` public.** Avec un `server_name` en `.local` (TLD réservé), les appels Element Call échouent sur mobile (appli Element X et navigateur mobile) avec `MISSING_MATRIX_RTC_TRANSPORT`, alors que le PC fonctionne et que toute l'infrastructure ci-dessus est correcte. Le blocage a disparu avec la migration de `server_name` vers `offsystem.fr` (2026-08-23), sans aucun changement côté LiveKit. Investigation et résolution dans `notes-techniques.md`.
+**Prérequis côté Tuwunel : un `server_name` public.** Avec un `server_name` en `.local` (TLD réservé), les appels Element Call échouent sur mobile (appli Element X et navigateur mobile) avec `MISSING_MATRIX_RTC_TRANSPORT`, alors que le PC fonctionne et que toute l'infrastructure ci-dessus est correcte. Le blocage a disparu avec la migration de `server_name` vers `<domaine>` (2026-08-23), sans aucun changement côté LiveKit. Investigation et résolution dans `notes-techniques.md`.
 
 ## 18. Watchdog de remédiation automatique
 
@@ -371,19 +371,19 @@ export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='
 
 # 2. Génère la clé si absente, la relit pour de vrai depuis le disque avant
 #    de la considérer valide, affiche l'enregistrement DNS exact à publier.
-python3 scripts/mailu-dkim-setup.py offsystem.fr
+python3 scripts/mailu-dkim-setup.py <domaine>
 ```
 
 Le script n'écrit rien côté DNS lui-même. Publiez-la avec `scripts/gandi-mail-dns-setup.sh` si votre DNS est chez Gandi : `MYOWN_VPS_IP=<IPv4 du VPS> MYOWN_DKIM_PUBKEY=<contenu de p=> KUBECTL="sudo k3s kubectl" scripts/gandi-mail-dns-setup.sh` (domaine et jeton Gandi lus dans le cluster). Chez un autre fournisseur, créez les mêmes enregistrements à la main. Vérifiez la propagation avant de faire confiance à la signature :
 
 ```bash
-dig +short TXT dkim._domainkey.offsystem.fr
+dig +short TXT dkim._domainkey.<domaine>
 ```
 
 **Promotion d'un compte SSO en admin Mailu** — fait pour les membres de `myown-admins` par `scripts/myown-admin.py sync --apply` (`manuel-admin.md`) ; à la main, même API, même contournement du ForwardAuth : le compte bootstrap `admin@<domaine>` (chart `initialAccount`) est le seul admin par défaut, complètement déconnecté de l'identité SSO. Une fois qu'un utilisateur s'est connecté au moins une fois via SSO (mailbox auto-provisionnée par `proxyAuth`) :
 
 ```bash
-python3 scripts/mailu-promote-admin.py robin.chartier@offsystem.fr
+python3 scripts/mailu-promote-admin.py <prénom.nom>@<domaine>
 ```
 
 Idempotent — ne fait rien si le compte est déjà admin, échoue explicitement si le compte n'existe pas encore (pas encore connecté via SSO).

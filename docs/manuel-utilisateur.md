@@ -13,7 +13,7 @@ c'est toujours la même connexion.
 **À quoi ça sert** : le compte qui ouvre tous les autres services — vous ne
 créez un compte séparé nulle part ailleurs.
 
-- **Adresse** : <https://authentik.offsystem.fr>
+- **Adresse** : `https://authentik.<domaine>`
 
 ### Pour commencer
 
@@ -52,7 +52,7 @@ demandé pour une connexion normale, uniquement pour cette récupération.
 et vos listes de tâches, accessibles depuis n'importe où — le remplaçant
 maison de Google Drive.
 
-- **Adresse** : <https://nextcloud.offsystem.fr>
+- **Adresse** : `https://nextcloud.<domaine>`
 
 ### Pour commencer
 
@@ -92,7 +92,7 @@ par QR code :
 votre place, compatible avec l'application officielle Bitwarden (navigateur,
 téléphone, ordinateur).
 
-- **Adresse** : <https://vaultwarden.offsystem.fr>
+- **Adresse** : `https://vaultwarden.<domaine>`
 
 ### Pour commencer
 
@@ -122,7 +122,7 @@ téléphone, ordinateur).
     un mot de passe classique) : choisissez plutôt l'option distincte
     **« Use single sign-on »** (*« Utiliser l'authentification unique »* en
     français). Si un « identifiant SSO » est ensuite demandé, n'importe
-    quelle valeur convient (tapez par exemple `offsystem`).
+    quelle valeur convient (tapez par exemple `myown`).
 
 !!! warning "Avertissement Chrome « Dangerous site »"
     Un avertissement rouge plein écran peut apparaître pendant la
@@ -137,7 +137,7 @@ téléphone, ordinateur).
 albums, recherche parmi vos photos et vidéos, avec reconnaissance des
 visages qui tourne localement (rien n'est envoyé à l'extérieur).
 
-- **Adresse** : <https://immich.offsystem.fr>
+- **Adresse** : `https://immich.<domaine>`
 
 ### Pour commencer
 
@@ -168,9 +168,9 @@ la messagerie).
 
 1. Ouvrez [app.element.io](https://app.element.io).
 2. Sur l'écran de connexion, cliquez sur **Modifier** en face du serveur
-   proposé par défaut, et saisissez `offsystem.fr`.
+   proposé par défaut, et saisissez `<domaine>`.
 3. Connectez-vous via Authentik. Votre identité est
-   `@votre-prenom:offsystem.fr`.
+   `@votre-prenom:<domaine>`.
 4. Dans une conversation, un bouton d'appel démarre un appel vidéo de
    groupe.
 
@@ -178,12 +178,12 @@ la messagerie).
 
 1. Installez **Element X** depuis le Play Store ou l'App Store.
 2. Au démarrage, choisissez l'option pour un **serveur personnalisé** et
-   saisissez `offsystem.fr`.
+   saisissez `<domaine>`.
 3. Connectez-vous via Authentik.
 
 !!! note "État du système du foyer"
     Vous êtes ajouté automatiquement au salon
-    [#etat-du-systeme](https://matrix.to/#/#etat-du-systeme:offsystem.fr) dès
+    [#etat-du-systeme](https://matrix.to/#/#etat-du-systeme:<domaine>) dès
     votre première connexion — il prévient en cas de panne d'un service. Si
     votre compte existait déjà avant la mise en place de cet ajout
     automatique, cliquez sur le lien pour le rejoindre manuellement (la
@@ -193,9 +193,9 @@ la messagerie).
 ## ✉️ Mailu — courrier électronique
 
 **À quoi ça sert** : une boîte mail complète (webmail, anti-spam) sur le
-domaine `offsystem.fr` — le remplaçant maison de Gmail/Outlook.
+domaine `<domaine>` — le remplaçant maison de Gmail/Outlook.
 
-- **Adresse** : <https://mailu.offsystem.fr>
+- **Adresse** : `https://mailu.<domaine>`
 
 ### Pour commencer
 
@@ -204,10 +204,10 @@ domaine `offsystem.fr` — le remplaçant maison de Gmail/Outlook.
 2. Votre adresse mail est automatiquement créée à cette première connexion,
    à partir de l'email de votre compte MyOwn.
 
-!!! warning "Adresse en @offsystem.fr requise"
+!!! warning "Adresse en @<domaine> requise"
     Si votre compte MyOwn utilise encore un email extérieur (Gmail...), la
     connexion à Mailu est refusée. Demandez à l'administrateur de mettre à
-    jour votre email vers une adresse `@offsystem.fr` avant votre première
+    jour votre email vers une adresse `@<domaine>` avant votre première
     connexion.
 
 ### Lier votre carnet d'adresses Nextcloud
@@ -217,7 +217,7 @@ ajoutés en libre-service, comme l'authentificateur plus haut.
 
 1. Dans le webmail, **Paramètres → CardDAV**, puis **+**.
 2. Renseignez :
-   - **URL** : `https://nextcloud.offsystem.fr/remote.php/dav/`
+   - **URL** : `https://nextcloud.<domaine>/remote.php/dav/`
    - **Nom d'utilisateur** : votre identifiant Nextcloud interne — **pas**
      votre email. S'il n'est pas visible dans vos réglages Nextcloud,
      demandez-le à l'administrateur.
@@ -237,7 +237,7 @@ appareil.
 
 **1. Créer le jeton** (dans le webmail, une seule fois par appareil) :
 
-1. `https://mailu.offsystem.fr` → menu de gauche, section **« Mon
+1. `https://mailu.<domaine>` → menu de gauche, section **« Mon
    compte »** → **« Jetons d'authentification »**.
 2. Bouton **« Nouveau jeton »** en haut à droite.
 3. Champ **« Commentaire »** : un nom pour vous y retrouver (ex.
@@ -254,20 +254,20 @@ qui ne connaît pas Mailu) :
    (sous l'assistant) → **« Accounts »** → **« + »**.
 2. Choisissez **« Custom »** dans la liste des fournisseurs, puis
    renseignez :
-    - **Host** : `mailu.offsystem.fr`
+    - **Host** : `mailu.<domaine>`
     - **Port** : `993`
     - **Encryption** : SSL/TLS
-    - **User name** : votre adresse complète `@offsystem.fr`
+    - **User name** : votre adresse complète `@<domaine>`
     - **Password** : le jeton créé à l'étape précédente
 3. **« Check »**, vérifiez les dossiers détectés, puis **« Save »** en
    laissant **« Add related identity »** coché.
 4. FairEmail tente ensuite une configuration automatique de l'envoi (SMTP),
    qui échoue pour Mailu — un écran d'**identité** s'affiche pour la suite
    en manuel :
-    - **Host** : `mailu.offsystem.fr`
+    - **Host** : `mailu.<domaine>`
     - **Port** : `465`
     - **Encryption** : SSL/TLS
-    - **User name** : la même adresse `@offsystem.fr`
+    - **User name** : la même adresse `@<domaine>`
     - **Password** : le même jeton
     - Renseignez aussi le nom d'expéditeur demandé sur cet écran.
 
@@ -279,7 +279,7 @@ qui ne connaît pas Mailu) :
 **À quoi ça sert** : votre bibliothèque de films, séries et musique, en
 streaming sur tous vos écrans.
 
-- **Adresse** : <https://jellyfin.offsystem.fr>
+- **Adresse** : `https://jellyfin.<domaine>`
 
 ### Pour commencer
 
@@ -310,8 +310,8 @@ rien à installer ni à configurer.
 **À quoi ça sert** : vérifier en un coup d'œil que tout fonctionne, sans
 avoir à demander à l'administrateur.
 
-- **Adresse** : <https://status.offsystem.fr>
+- **Adresse** : `https://status.<domaine>`
 
 Vert = tout va bien. En cas de panne, un message est aussi posté
 automatiquement dans le salon
-[#etat-du-systeme](https://matrix.to/#/#etat-du-systeme:offsystem.fr).
+[#etat-du-systeme](https://matrix.to/#/#etat-du-systeme:<domaine>).
