@@ -5,12 +5,19 @@
 #
 #   sudo scripts/secrets-usb.sh copier   <point de montage de la clé>
 #   sudo scripts/secrets-usb.sh verifier <point de montage de la clé>
+#   sudo scripts/secrets-usb.sh restaurer <point de montage de la clé>
 #
 # copier   : sauvegarde immédiate, copie du dépôt Restic chiffré tel quel sur la clé
 #            (dossier myown-secrets-backup/), puis `verifier`.
 # verifier : restic check de la copie, restauration du dernier snapshot de la CLÉ en
 #            mémoire (tmpfs), comparaison Secret par Secret avec le cluster, effacement.
 #            Rien n'est affiché que des noms et des comptes.
+# restaurer : reprise après perte du serveur, sur une installation neuve (k3s démarré,
+#            services pas encore installés — install.sh le fait avec MYOWN_SECRETS_FROM).
+#            Recrée chaque Secret du dernier snapshot de la clé, ainsi que celui du
+#            mot de passe de la sauvegarde (le mot de passe tapé) : l'installeur ne
+#            génère ensuite que ce qui manque. Un Secret déjà présent et différent
+#            arrête tout, rien n'est écrasé.
 #
 # Le mot de passe du dépôt n'est jamais lu dans le cluster ni écrit sur la clé : restic
 # le demande, à taper depuis le coffre ou le papier — la vérification prouve donc aussi
@@ -33,14 +40,16 @@ else K=(kubectl); fi
 die() { echo "ARRÊT : $*" >&2; exit 1; }
 say() { echo "$*"; }
 
-[ $# -eq 2 ] || { sed -n '2,17p' "$0"; exit 1; }
+[ $# -eq 2 ] || { sed -n '2,24p' "$0"; exit 1; }
 MODE="$1"; MNT="${2%/}"; MNT="${MNT:-/}"
-[ "$MODE" = copier ] || [ "$MODE" = verifier ] || die "mode inconnu : $MODE (copier ou verifier)"
+case "$MODE" in copier|verifier|restaurer) ;; *) die "mode inconnu : $MODE (copier, verifier ou restaurer)" ;; esac
 [ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo) : le dépôt est lisible par root seulement"
 command -v python3 >/dev/null || die "python3 introuvable"
 
 # --- La clé : un vrai point de montage, sur un autre périphérique que le cluster ---
 findmnt -n --mountpoint "$MNT" >/dev/null || die "$MNT n'est pas un point de montage (clé non montée ?)"
+DEST="$MNT/$DIRNAME"
+if [ "$MODE" != restaurer ]; then
 REPO_PV="$("${K[@]}" get pvc "$PVC" -n "$NS" -o jsonpath='{.spec.volumeName}')"
 [ -n "$REPO_PV" ] || die "PVC $NS/$PVC introuvable"
 SRC="$("${K[@]}" get pv "$REPO_PV" -o jsonpath='{.spec.hostPath.path}{.spec.local.path}')"
@@ -48,7 +57,7 @@ SRC="$("${K[@]}" get pv "$REPO_PV" -o jsonpath='{.spec.hostPath.path}{.spec.loca
 SRC_DEV="$(findmnt -n -o SOURCE --target "$SRC")"
 MNT_DEV="$(findmnt -n -o SOURCE --mountpoint "$MNT")"
 [ "$SRC_DEV" != "$MNT_DEV" ] || die "$MNT est sur le même disque que le cluster ($SRC_DEV) : ce ne serait pas une copie hors machine"
-DEST="$MNT/$DIRNAME"
+fi
 
 # --- restic épinglé, empreinte vérifiée (le serveur n'en a pas besoin autrement) ---
 restic_bin() {
@@ -98,18 +107,22 @@ EOF
   say "  copie faite ($(du -sh "$DEST/repo" | cut -f1))"
 }
 
-verifier() {
+# Mot de passe tapé, check de la copie, dernier snapshot de la clé restauré dans $TMP
+# (tmpfs, effacé en sortie). Laisse RESTIC_PASSWORD exporté pour l'appelant.
+open_key() {
   local restic
   [ -f "$DEST/repo/config" ] || die "pas de copie sur la clé ($DEST/repo) : lancer d'abord « copier »"
   restic="$(restic_bin)"
   TMP="$(mktemp -d /dev/shm/myown-usb-XXXXXX)"
   trap 'rm -rf "$TMP"' EXIT
-  say "Vérification de la copie sur la clé."
   say "Mot de passe de la sauvegarde des secrets, à recopier depuis le coffre ou le papier :"
   # Un seul mot de passe tapé pour les deux commandes : lu une fois, passé par une
   # variable d'environnement de ce processus seulement, jamais affiché.
   local pw
-  IFS= read -r -s -p "  mot de passe (rien ne s'affiche) : " pw; echo
+  # `|| [ -n "$pw" ]` : un mot de passe reçu sans saut de ligne final (passé par un
+  # tube) fait sortir read en erreur alors qu'il a bien été lu.
+  IFS= read -r -s -p "  mot de passe (rien ne s'affiche) : " pw || [ -n "${pw:-}" ] || die "aucun mot de passe reçu"; echo
+  [ -n "$pw" ] || die "mot de passe vide"
   export RESTIC_PASSWORD="$pw"; unset pw
   local rc=0
   "$restic" -r "$DEST/repo" --no-cache --quiet check || rc=$?
@@ -119,8 +132,13 @@ verifier() {
   say "  dépôt sur la clé : intègre, mot de passe accepté"
   "$restic" -r "$DEST/repo" --no-cache --quiet restore latest --target "$TMP" \
     || die "restauration depuis la clé impossible"
-  unset RESTIC_PASSWORD
   say "  dernier snapshot de la clé restauré en mémoire"
+}
+
+verifier() {
+  say "Vérification de la copie sur la clé."
+  open_key
+  unset RESTIC_PASSWORD
   # Comparaison Secret par Secret avec le cluster, sans jamais afficher une valeur.
   "${K[@]}" get secrets -A -o json | python3 -c '
 import glob, json, sys
@@ -144,6 +162,67 @@ sys.exit(1 if diff or gone else 0)
   say "  copie sur la clé vérifiée"
 }
 
+restaurer() {
+  say "Reprise : Secrets recréés depuis la clé."
+  "${K[@]}" get nodes >/dev/null 2>&1 || die "cluster injoignable : installer k3s d'abord (install.sh le fait avec MYOWN_SECRETS_FROM)"
+  open_key
+  # Un seul passage : liste des Secrets à créer sur la sortie (vers kubectl apply),
+  # bilan sur la sortie d'erreur, aucune valeur affichée. Le mot de passe de la
+  # sauvegarde arrive par l'environnement, comme pour restic.
+  local plan="$TMP/plan.json"
+  "${K[@]}" get secrets -A -o json | python3 -c '
+import base64, glob, json, os, sys
+LABEL = "myown.offsystem.fr/generated"
+live = {s["metadata"]["namespace"] + "/" + s["metadata"]["name"]: s.get("data") or {}
+        for s in json.load(sys.stdin)["items"]}
+want = {}
+for p in sorted(glob.glob(sys.argv[1] + "/export/*.json")):
+    s = json.load(open(p)); md = s["metadata"]
+    labels = md.get("labels") or {}
+    want[md["namespace"] + "/" + md["name"]] = (s.get("type", "Opaque"), labels, s.get("data") or {})
+if not want:
+    sys.exit("aucun Secret dans le snapshot restauré")
+pw = base64.b64encode(os.environ["RESTIC_PASSWORD"].encode()).decode()
+want.setdefault("myown-backup/secrets-backup", ("Opaque", {LABEL: "true"}, {"RESTIC_PASSWORD": pw}))
+items, same, clash = [], [], []
+for key, (typ, labels, data) in sorted(want.items()):
+    if key in live:
+        (same if live[key] == data else clash).append(key); continue
+    ns, name = key.split("/")
+    md = {"name": name, "namespace": ns}
+    if labels: md["labels"] = labels
+    items.append({"apiVersion": "v1", "kind": "Secret", "type": typ, "metadata": md, "data": data})
+for k in clash: print(f"  DÉJÀ PRÉSENT ET DIFFÉRENT : {k}", file=sys.stderr)
+if clash:
+    sys.exit("Secrets existants différents de la sauvegarde : rien n’est écrasé, arrêt. "
+             "Installation qui n’est pas neuve ? Supprimer ces Secrets à la main si c’est voulu.")
+print(f"  {len(items)} Secret(s) à recréer, {len(same)} déjà présent(s) et identique(s)", file=sys.stderr)
+print(json.dumps({"apiVersion": "v1", "kind": "List", "items": items}))
+' "$TMP" >"$plan" || die "reprise arrêtée"
+  unset RESTIC_PASSWORD
+  # Namespaces des Secrets créés s'ils manquent (ArgoCD les adoptera), jamais réappliqués.
+  local ns
+  for ns in $(python3 -c 'import json,sys; print(" ".join(sorted({i["metadata"]["namespace"] for i in json.load(open(sys.argv[1]))["items"]})))' "$plan"); do
+    "${K[@]}" get namespace "$ns" >/dev/null 2>&1 || "${K[@]}" create namespace "$ns" >/dev/null
+  done
+  "${K[@]}" apply -f "$plan" >/dev/null || { rm -f "$plan"; die "kubectl apply a échoué"; }
+  rm -f "$plan"
+  # Contrôle : chaque Secret du snapshot est maintenant identique dans le cluster.
+  "${K[@]}" get secrets -A -o json | python3 -c '
+import glob, json, sys
+live = {s["metadata"]["namespace"] + "/" + s["metadata"]["name"]: s.get("data") or {}
+        for s in json.load(sys.stdin)["items"]}
+snap = [json.load(open(p)) for p in glob.glob(sys.argv[1] + "/export/*.json")]
+keys = [s["metadata"] for s in snap]
+ok = sum(1 for s in snap
+         if live.get(s["metadata"]["namespace"] + "/" + s["metadata"]["name"]) == (s.get("data") or {}))
+print(f"  {ok}/{len(keys)} Secrets de la sauvegarde identiques dans le cluster, secrets-backup présent : "
+      + ("oui" if "myown-backup/secrets-backup" in live else "NON"))
+sys.exit(0 if ok == len(keys) and "myown-backup/secrets-backup" in live else 1)
+' "$TMP" || die "reprise incomplète"
+}
+
 "$MODE"
 [ "$MODE" = copier ] && verifier
+[ "$MODE" = restaurer ] && say "Secrets en place : install.sh peut continuer (il ne génère que ce qui manque)."
 say "Terminé. Démonter la clé avant de la retirer : umount $MNT"
