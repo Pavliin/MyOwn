@@ -6,20 +6,18 @@
 # home = client) compared to it.
 #
 # Unlike scripts/wireguard-setup.sh (meant to run ON the server machine
-# itself), this one is meant to run on the machine that has this git repo +
-# the sops age key (the dev machine today) — it applies the server side on
-# the VPS *remotely* over SSH (the `ubuntu` account there has passwordless
-# sudo, see notes-techniques.md), then writes the resulting client config
-# locally for the "home" side. Installing that client config still needs
-# interactive sudo (package install if missing, /etc/wireguard/, systemd) —
-# not available to Claude Code in this environment — so that last step is
-# printed for the user to run themselves, same spirit as wireguard-setup.sh.
+# itself), this one applies the server side on the VPS *remotely* over SSH
+# (an account with passwordless sudo there), then writes the resulting
+# client config locally for the "home" side. The VPS's live
+# /etc/wireguard/<iface>.conf is the reference (read over SSH to add a peer);
+# its copy goes into the cluster's myown-backup/host-config Secret, part of
+# the secrets backup — never into git. Installing the client config still
+# needs interactive sudo, so that last step is printed for you to run.
 #
-# Env vars (all optional, sane defaults for the current VPS/dev setup):
-#   MYOWN_WGMAIL_VPS_HOST     ssh user@host for the VPS, default
-#                             "ubuntu@51.178.46.161"
+# Env vars:
+#   MYOWN_WGMAIL_VPS_HOST     ssh user@host for the VPS (required)
 #   MYOWN_WGMAIL_VPS_SSH_KEY  path to the VPS SSH private key, default
-#                             "$HOME/.ssh/id_ed25519_ovh_vps"
+#                             "$HOME/.ssh/id_ed25519"
 #   MYOWN_WGMAIL_SUBNET_PREFIX  first three octets of the tunnel subnet,
 #                             default "10.100.1" (server = .1, peers = .2+)
 #                             — deliberately different from the admin VPN's
@@ -31,18 +29,16 @@
 #                             "dev-machine" on first bootstrap, REQUIRED
 #                             (no default) on later runs to avoid clobbering
 #
-# First run: generates the server identity + one peer, applies it on the
-# VPS over SSH. Later runs (config already exists): add a new peer (e.g.
-# the mini PC once Mailu migrates there) without touching the server's
-# identity or already-issued peers.
+# First run (no config on the VPS): restores it from myown-backup/host-config
+# if the cluster has a copy (VPS rebuilt), otherwise generates the server
+# identity + one peer. Later runs: add a new peer without touching the
+# server's identity or already-issued peers.
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CONF_ENC="$REPO_ROOT/wireguard-mail-relay/wg-mail0.conf.sops.yaml"
-
-VPS_HOST="${MYOWN_WGMAIL_VPS_HOST:-ubuntu@51.178.46.161}"
-VPS_SSH_KEY="${MYOWN_WGMAIL_VPS_SSH_KEY:-$HOME/.ssh/id_ed25519_ovh_vps}"
+VPS_HOST="${MYOWN_WGMAIL_VPS_HOST:?Définissez MYOWN_WGMAIL_VPS_HOST (utilisateur@hôte du VPS).}"
+VPS_SSH_KEY="${MYOWN_WGMAIL_VPS_SSH_KEY:-$HOME/.ssh/id_ed25519}"
+read -r -a K <<<"${KUBECTL:-kubectl}"
 SUBNET="${MYOWN_WGMAIL_SUBNET_PREFIX:-10.100.1}"
 PORT="${MYOWN_WGMAIL_PORT:-51821}"
 IFACE="${MYOWN_WGMAIL_IFACE:-wg-mail0}"
@@ -50,7 +46,6 @@ IFACE="${MYOWN_WGMAIL_IFACE:-wg-mail0}"
 step() { echo -e "\n\033[1;34m==> $1\033[0m"; }
 
 step "Vérification des outils requis"
-command -v sops >/dev/null || { echo "Manquant : sops (voir manuel-installation.md)."; exit 1; }
 command -v wg >/dev/null || { echo "Manquant : wireguard-tools (pour générer les clés localement)."; exit 1; }
 
 VPS_ENDPOINT="${VPS_HOST#*@}:${PORT}"
@@ -59,7 +54,15 @@ WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 umask 077
 
-if [ ! -f "$CONF_ENC" ]; then
+vps() { ssh -i "$VPS_SSH_KEY" "$VPS_HOST" "$@"; }
+LIVE="$(vps "sudo cat /etc/wireguard/$IFACE.conf 2>/dev/null" || true)"
+if [ -z "$LIVE" ]; then
+  # VPS reconstruit : sa configuration revient de la copie du cluster, s'il en a une.
+  LIVE="$("${K[@]}" get secret host-config -n myown-backup -o jsonpath="{.data.vps--$IFACE\.conf}" 2>/dev/null | base64 -d || true)"
+  [ -n "$LIVE" ] && echo "Configuration du VPS absente : reprise depuis myown-backup/host-config."
+fi
+
+if [ -z "$LIVE" ]; then
   step "Amorçage : première configuration du serveur (sur le VPS)"
   PEER_NAME="${MYOWN_WGMAIL_PEER_NAME:-dev-machine}"
   SERVER_PRIV="$(wg genkey)"
@@ -83,7 +86,7 @@ EOF
 else
   step "Ajout d'un pair à la configuration existante"
   PEER_NAME="${MYOWN_WGMAIL_PEER_NAME:?Définissez MYOWN_WGMAIL_PEER_NAME pour identifier ce nouveau pair.}"
-  DECRYPTED="$(sops -d --extract "[\"$IFACE.conf\"]" "$CONF_ENC")"
+  DECRYPTED="$LIVE"
   SERVER_PRIV="$(echo "$DECRYPTED" | awk -F' = ' '/^PrivateKey/{print $2; exit}')"
   SERVER_PUB="$(echo "$SERVER_PRIV" | wg pubkey)"
   LAST_OCTET="$(echo "$DECRYPTED" | grep -oP "AllowedIPs = ${SUBNET//./\\.}\.\K[0-9]+" | sort -n | tail -1)"
@@ -101,16 +104,6 @@ else
   } > "$WORKDIR/$IFACE.conf"
 fi
 
-step "Chiffrement de la configuration serveur (SOPS)"
-{
-  echo "$IFACE.conf: |"
-  sed 's/^/  /' "$WORKDIR/$IFACE.conf"
-} > "$WORKDIR/$IFACE.conf.sops.yaml"
-mkdir -p "$REPO_ROOT/wireguard-mail-relay"
-cp "$WORKDIR/$IFACE.conf.sops.yaml" "$CONF_ENC"
-sops --encrypt --in-place "$CONF_ENC"
-echo "Écrit et chiffré : ${CONF_ENC#"$REPO_ROOT"/}"
-
 step "Application sur le VPS (via SSH, sudo sans mot de passe)"
 scp -i "$VPS_SSH_KEY" "$WORKDIR/$IFACE.conf" "$VPS_HOST:/tmp/$IFACE.conf"
 ssh -i "$VPS_SSH_KEY" "$VPS_HOST" "
@@ -120,10 +113,30 @@ ssh -i "$VPS_SSH_KEY" "$VPS_HOST" "
   sudo cp /tmp/$IFACE.conf /etc/wireguard/$IFACE.conf
   sudo chmod 600 /etc/wireguard/$IFACE.conf
   shred -u /tmp/$IFACE.conf
-  sudo systemctl enable --now wg-quick@$IFACE
+  if systemctl is-active --quiet wg-quick@$IFACE; then
+    sudo bash -c 'wg syncconf $IFACE <(wg-quick strip $IFACE)'
+  else
+    sudo systemctl enable --now wg-quick@$IFACE
+  fi
   sudo ufw allow $PORT/udp
   sudo wg show $IFACE
 "
+
+step "Copie de la configuration du VPS dans la sauvegarde des secrets"
+if "${K[@]}" get namespace myown-backup >/dev/null 2>&1; then
+  B64="$(base64 -w0 "$WORKDIR/$IFACE.conf")"
+  if "${K[@]}" get secret host-config -n myown-backup >/dev/null 2>&1; then
+    printf '{"data":{"vps--%s.conf":"%s"}}' "$IFACE" "$B64" | "${K[@]}" patch secret host-config -n myown-backup --type merge --patch-file /dev/stdin >/dev/null
+  else
+    "${K[@]}" create secret generic host-config -n myown-backup --from-file="vps--$IFACE.conf=$WORKDIR/$IFACE.conf" >/dev/null
+    "${K[@]}" label secret host-config -n myown-backup myown.offsystem.fr/generated=true >/dev/null
+  fi
+  unset B64
+  echo "myown-backup/host-config à jour (vps--$IFACE.conf)."
+else
+  echo "Cluster injoignable (KUBECTL) : copie non faite. Plus tard, sur le serveur :"
+  echo "  sudo MYOWN_WGMAIL_VPS_HOST=$VPS_HOST MYOWN_WGMAIL_VPS_SSH_KEY=<chemin complet> scripts/host-config-backup.sh sauver"
+fi
 
 CLIENT_CONF="$HOME/myown-wireguard-mail-${PEER_NAME}.conf"
 cat > "$CLIENT_CONF" <<EOF
@@ -141,7 +154,8 @@ chmod 600 "$CLIENT_CONF"
 
 step "Terminé côté serveur"
 echo "Config cliente pour '$PEER_NAME' écrite hors dépôt : $CLIENT_CONF"
-echo "  - Jamais commitée, même chiffrée (cf. wireguard-mail-relay/README.md)."
+echo "  - Jamais commitée (cf. wireguard-mail-relay/README.md) ; une fois installée, la copier dans la"
+echo "    sauvegarde : sudo scripts/host-config-backup.sh sauver (sur la machine '$PEER_NAME')."
 echo ""
 echo "Reste à appliquer toi-même (sudo interactif requis) sur la machine '$PEER_NAME' :"
 echo "  sudo install -d -m 700 /etc/wireguard"

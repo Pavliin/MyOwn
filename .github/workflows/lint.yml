@@ -27,10 +27,10 @@ jobs:
         with:
           configFile: ./commitlint.config.mjs
 
-  sops:
-    # Refuse tout *.sops.yaml non chiffré, avec une valeur en clair, ou dont
-    # un nom de clé ressemble à un secret — sops ne chiffre jamais les noms
-    # de clés (incident du jeton Gandi, docs/notes-techniques.md).
+  secrets:
+    # Aucun fichier secret dans le dépôt, même chiffré (SOPS, age, clé privée,
+    # config WireGuard) : les secrets vivent dans le cluster de chaque
+    # installation (docs/notes-techniques.md, étape 3e).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyyaml
-      - run: python3 scripts/check-sops-files.py
+      - run: python3 scripts/check-no-secret-files.py
       # Tout Secret généré (scripts/lib/cluster-secrets.py) doit être dans la sauvegarde.
       - run: python3 scripts/lib/cluster-secrets.py check-backup
 

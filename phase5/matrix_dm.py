@@ -2,7 +2,7 @@
 doc's implementation plan.
 
 Reuses the existing @alertbot account (already registered for admin
-alerting, gitops/secrets/uptime-kuma/) but strictly in DM mode: personal
+alerting, cluster Secret tuwunel/tuwunel-bot) but strictly in DM mode: personal
 proposals go out as a private 1:1 room per person, never the shared
 #etat-du-systeme room infra alerts use — a distinction already decided in
 the planning doc and installation-utilisateur.md, not something this
@@ -18,7 +18,7 @@ client-side convention Element itself uses, so a Phase 5 run doesn't
 create a fresh room every time it has something to propose.
 
 Usage:
-    export TUWUNEL_ALERTBOT_TOKEN=$(sops -d gitops/secrets/uptime-kuma/uptime-kuma.sops.yaml | yq '.stringData.TUWUNEL_ALERTBOT_TOKEN')
+    export TUWUNEL_ALERTBOT_TOKEN=$(python3 -c 'import sys; sys.path.insert(0, "scripts/lib"); from matrix_bot import bot_session; print(bot_session("<domaine>", "phase5")[1])')
     python3 phase5/matrix_dm.py @akadmin:offsystem.fr "Un test de proposition. Réponds oui ou non."
     # Sends, then blocks on a real /sync long-poll (up to 5 min) for a
     # reply, and prints it.

@@ -20,7 +20,7 @@ spec:
           # (confirmed live: only the Postgres StatefulSet's PVC exists in
           # this namespace) — users, flows, providers, applications and
           # the blueprint-applied state all live in Postgres. Blueprints
-          # themselves are already reproducible from git (SOPS secrets),
+          # themselves are already reproducible from git,
           # not runtime state. So this backup is pg_dump only, no /data
           # PVC to mount alongside it, unlike Nextcloud/Immich.
           initContainers:

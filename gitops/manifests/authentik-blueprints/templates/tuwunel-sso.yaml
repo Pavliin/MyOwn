@@ -30,7 +30,7 @@ data:
             - !KeyOf email-verified-mapping
             - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
           # Replaced, not appended: Tuwunel's own `callback_url` (single
-          # field, not a list — tuwunel.sops.yaml) only ever sends the
+          # field, not a list — tuwunel.toml) only ever sends the
           # new hostname, so the old entry could never be hit anyway.
           redirect_uris:
             - matching_mode: strict

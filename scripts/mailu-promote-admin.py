@@ -24,7 +24,7 @@ it externally — this script reaches mailu-admin directly via a
 gap was hit.
 
 Usage:
-    export MAILU_API_TOKEN=$(sops -d gitops/secrets/mailu/mailu.sops.yaml | yq '.stringData.API_TOKEN')
+    export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
     python3 mailu-promote-admin.py robin.chartier@offsystem.fr
     # Requires kubectl pointed at the right cluster/context.
 
@@ -59,7 +59,7 @@ def main() -> None:
     token = os.environ.get("MAILU_API_TOKEN")
     if not token:
         raise SystemExit(
-            "Set MAILU_API_TOKEN (from gitops/secrets/mailu/mailu.sops.yaml) before running."
+            "Set MAILU_API_TOKEN (cluster Secret mailu/mailu-secrets, key API_TOKEN) before running."
         )
     headers = {"Authorization": f"Bearer {token}"}
 

@@ -426,6 +426,7 @@ ADMIN_ENTRIES = [
      "Authentik — compte de secours akadmin", "akadmin", "https://authentik.{d}/if/admin/"),
     ("argocd/argocd-initial-admin-secret", "password", "ArgoCD — admin", "admin", "https://argocd.{d}"),
     ("monitoring/monitoring-secrets", "admin-password", "Grafana — admin", "admin", "https://grafana.{d}"),
+    ("monitoring/uptime-kuma-admin", "password", "Uptime Kuma — admin", "secret:username", "https://uptime.{d}"),
     ("vaultwarden/vaultwarden-secrets", "ADMIN_TOKEN",
      "Vaultwarden — jeton de la page /admin", "", "https://vaultwarden.{d}/admin"),
     ("nextcloud/nextcloud-secrets", "NEXTCLOUD_PASSWORD",

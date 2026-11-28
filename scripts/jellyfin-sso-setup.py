@@ -14,11 +14,11 @@ Usage:
     # Pull the real client secret out of the encrypted secret rather than
     # retyping it — Authentik's side (authentik-sso-clients) is derived from
     # this same value, both sides of the same OAuth2 client.
-    export JELLYFIN_SSO_CLIENT_SECRET=$(sops -d gitops/secrets/jellyfin/jellyfin.sops.yaml | yq '.stringData.SSO_CLIENT_SECRET')
+    export JELLYFIN_SSO_CLIENT_SECRET=$(kubectl get secret jellyfin-secrets -n jellyfin -o jsonpath='{.data.SSO_CLIENT_SECRET}' | base64 -d)
     python3 jellyfin-sso-setup.py
     # On first run against a fresh instance, omit JELLYFIN_ADMIN_PASSWORD —
     # a random local admin account is created and printed once; save it
-    # (e.g. into gitops/secrets/jellyfin/) and re-export it for reruns.
+    # (it belongs in the cluster Secret jellyfin/jellyfin-secrets, ADMIN_PASSWORD) and re-export it for reruns.
     # Requires kubectl pointed at the right cluster/context: Jellyfin's own
     # /System/Restart API accepts the call (204) but does not actually
     # cycle the container in this deployment (no supervisor process inside
@@ -58,7 +58,7 @@ SSO_CLIENT_ID = os.environ.get("JELLYFIN_SSO_CLIENT_ID", "jellyfin")
 SSO_CLIENT_SECRET = os.environ.get("JELLYFIN_SSO_CLIENT_SECRET")
 if not SSO_CLIENT_SECRET:
     raise SystemExit(
-        "Set JELLYFIN_SSO_CLIENT_SECRET (from gitops/secrets/jellyfin/jellyfin.sops.yaml) before running."
+        "Set JELLYFIN_SSO_CLIENT_SECRET (cluster Secret jellyfin/jellyfin-secrets) before running."
     )
 
 ADMIN_PASS = os.environ.get("JELLYFIN_ADMIN_PASSWORD")

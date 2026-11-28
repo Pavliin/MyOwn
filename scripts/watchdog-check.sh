@@ -35,31 +35,17 @@
 
 set -euo pipefail
 
-# NOT derived from this script's own location: watchdog-setup.sh copies
-# this file to /usr/local/bin/, so "the parent directory of wherever I
-# live" would resolve to /usr/local at runtime, not the actual git
-# checkout — real bug found running the forced-failure test tonight.
-# watchdog-setup.sh bakes the real path in via Environment=; the bare
-# BASH_SOURCE-relative fallback only matters when run manually from
-# inside the repo (e.g. scripts/watchdog-check.sh) for local testing.
-REPO_ROOT="${MYOWN_WD_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 STATE_DIR="${MYOWN_WD_STATE_DIR:-/var/lib/myown-watchdog}"
-SECRETS_FILE="$REPO_ROOT/gitops/secrets/uptime-kuma/uptime-kuma.sops.yaml"
-# systemd's own default PATH doesn't include ~/.local/bin, where sops
-# commonly lives when installed without a system package manager — the
-# real bug hit installing this for real (2026-08-22): the health check
-# and remediation worked fine (both use only k3s/systemctl, already on
-# systemd's PATH), but the notification step silently failed with
-# "sops: command not found". watchdog-setup.sh resolves the absolute
-# path at install time (from the interactive shell where `command -v
-# sops` succeeded) and bakes it into the systemd unit; this bare
-# fallback only matters for manual/local testing.
-SOPS_BIN="${MYOWN_WD_SOPS_BIN:-sops}"
+# Bot credentials (tuwunel/tuwunel-bot) and domain (the `root` Application's
+# `domain` value) are read from the cluster itself when a notification is
+# flushed — only ever on a healthy tick, so the cluster is reachable by
+# definition. No key or secret file on the host (was a SOPS file + age key
+# until 2026-11-28).
 
 THRESHOLD="${MYOWN_WD_THRESHOLD:-3}"
 MAX_REMEDIATIONS_PER_HOUR="${MYOWN_WD_MAX_REMEDIATIONS_PER_HOUR:-3}"
 WINDOW_SECONDS=3600
-TUWUNEL_URL="${MYOWN_WD_TUWUNEL_URL:-https://tuwunel.offsystem.fr}"
+TUWUNEL_URL="${MYOWN_WD_TUWUNEL_URL:-}"   # default: https://tuwunel.<domain>
 
 FAILCOUNT_FILE="$STATE_DIR/failcount"
 REMEDIATIONS_FILE="$STATE_DIR/remediation-timestamps"
@@ -82,54 +68,77 @@ k3s_healthy() {
     k3s kubectl get --raw /healthz --request-timeout=5s >/dev/null 2>&1
 }
 
-send_tuwunel_message() {
-    local token="$1" room="$2" msg="$3"
-    local room_enc="${room//!/%21}"
-    room_enc="${room_enc//:/%3A}"
-    local txn
-    txn="$(date +%s%N)"
-    curl -sf --max-time 10 -X PUT \
-        "${TUWUNEL_URL}/_matrix/client/v3/rooms/${room_enc}/send/m.room.message/${txn}" \
-        -H "Authorization: Bearer ${token}" \
-        -H "Content-Type: application/json" \
-        -d "{\"msgtype\":\"m.text\",\"body\":\"[MyOwn Watchdog] ${msg}\"}" \
-        >/dev/null 2>&1
-}
-
 flush_pending_notifications() {
     [ -s "$PENDING_FILE" ] || return 0
     k3s_healthy || return 0
+    # One Python pass: login as the bot, resolve #etat-du-systeme:<domain>,
+    # send each queued message; prints the lines still to send (kept for the
+    # next healthy tick) on stdout, logs what happened. Nothing secret is
+    # printed; the password only travels through the login request.
+    # MYOWN_WD_DRY_RUN=1: everything but the sending (to test by hand).
+    local remaining
+    if ! remaining="$(TUWUNEL_URL="$TUWUNEL_URL" DRY_RUN="${MYOWN_WD_DRY_RUN:-}" python3 - "$PENDING_FILE" <<'PY'
+import base64, json, os, subprocess, sys, time, urllib.parse, urllib.request
 
-    if ! command -v "$SOPS_BIN" >/dev/null 2>&1; then
-        log "sops introuvable ($SOPS_BIN) — notifications en attente non envoyées"
+def log(msg):
+    subprocess.run(["logger", "-t", "myown-watchdog", "--", msg])
+    if os.environ.get("DRY_RUN"):
+        print(msg, file=sys.stderr)
+
+def kube(*args):
+    return subprocess.run(["k3s", "kubectl", *args], capture_output=True, text=True, check=True).stdout
+
+pending = [l for l in open(sys.argv[1]).read().splitlines() if "\t" in l]
+try:
+    data = json.loads(kube("get", "secret", "tuwunel-bot", "-n", "tuwunel", "-o", "json"))["data"]
+    user, password = (base64.b64decode(data[k]).decode() for k in ("username", "password"))
+    domain = kube("get", "application", "root", "-n", "argocd", "-o",
+                  "jsonpath={.spec.source.helm.valuesObject.domain}").strip()
+    assert domain, "domaine introuvable dans l'Application root"
+    base = os.environ.get("TUWUNEL_URL") or f"https://tuwunel.{domain}"
+
+    def call(method, path, body=None, token=None):
+        req = urllib.request.Request(base + path, method=method,
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Content-Type": "application/json"})
+        if token:
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read() or b"{}")
+
+    token = call("POST", "/_matrix/client/v3/login", {
+        "type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+        "password": password, "initial_device_display_name": "myown-watchdog"})["access_token"]
+    alias = urllib.parse.quote(f"#etat-du-systeme:{domain}")
+    room = urllib.parse.quote(call("GET", f"/_matrix/client/v3/directory/room/{alias}")["room_id"])
+except Exception as e:  # cluster just back, Tuwunel absent or not ready: retry next tick
+    log(f"notifications en attente non envoyées : {e}")
+    print("\n".join(pending))
+    sys.exit(0)
+
+left = []
+if os.environ.get("DRY_RUN"):
+    log(f"essai : connexion du bot et salon {urllib.parse.unquote(room)} OK, {len(pending)} message(s) non envoyé(s)")
+    pending, left = [], pending
+for line in pending:
+    msg = line.split("\t", 1)[1]
+    try:
+        call("PUT", f"/_matrix/client/v3/rooms/{room}/send/m.room.message/{time.time_ns()}",
+             {"msgtype": "m.text", "body": f"[MyOwn Watchdog] {msg}"}, token)
+        log(f"notification envoyée: {msg}")
+    except Exception:
+        left.append(line)
+try:
+    call("POST", "/_matrix/client/v3/logout", {}, token)  # no device left behind
+except Exception:
+    pass
+print("\n".join(left))
+PY
+    )"; then
+        log "envoi des notifications : échec inattendu, conservées"
         return 0
     fi
-
-    local creds
-    if ! creds="$("$SOPS_BIN" -d "$SECRETS_FILE" 2>/dev/null)"; then
-        log "échec du déchiffrement de $SECRETS_FILE — notifications en attente non envoyées"
-        return 0
-    fi
-
-    local token room
-    token="$(printf '%s\n' "$creds" | grep '^TUWUNEL_ALERTBOT_TOKEN:' | sed "s/^[^:]*: *//;s/^'//;s/'\$//")"
-    room="$(printf '%s\n' "$creds" | grep '^TUWUNEL_ALERT_ROOM_ID:' | sed "s/^[^:]*: *//;s/^'//;s/'\$//")"
-    if [ -z "$token" ] || [ -z "$room" ]; then
-        log "jeton/salon alertbot introuvable dans $SECRETS_FILE — notifications en attente non envoyées"
-        return 0
-    fi
-
-    local tmp_remaining
-    tmp_remaining="$(mktemp)"
-    while IFS=$'\t' read -r ts msg; do
-        [ -n "${msg:-}" ] || continue
-        if send_tuwunel_message "$token" "$room" "$msg"; then
-            log "notification envoyée: $msg"
-        else
-            printf '%s\t%s\n' "$ts" "$msg" >> "$tmp_remaining"
-        fi
-    done < "$PENDING_FILE"
-    mv "$tmp_remaining" "$PENDING_FILE"
+    printf '%s\n' "$remaining" | sed '/^$/d' > "$PENDING_FILE"
 }
 
 if k3s_healthy; then

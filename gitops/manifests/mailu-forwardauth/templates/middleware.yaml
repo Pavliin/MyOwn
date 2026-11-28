@@ -1,5 +1,5 @@
-# ForwardAuth middleware for Mailu's SSO (gitops/secrets/authentik-blueprints/
-# mailu-sso.sops.yaml — a Proxy Provider, "Forward auth (single application)"
+# ForwardAuth middleware for Mailu's SSO (Authentik blueprint mailu-sso —
+# a Proxy Provider, "Forward auth (single application)"
 # mode, since Mailu has no native OIDC support). Validated end-to-end against
 # a throwaway traefik/whoami target before ever pointing this at Mailu —
 # see notes-techniques.md.

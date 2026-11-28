@@ -24,21 +24,15 @@ npm install
 # versions plus récentes existent — testé avec k3d v5.9.0, kubectl v1.36.2,
 # helm v3.16.4.
 
-# sops
-curl -fsSL -o ~/.local/bin/sops \
-  https://github.com/getsops/sops/releases/download/v3.10.2/sops-v3.10.2.linux.amd64
-chmod +x ~/.local/bin/sops
-
-# age (age-keygen) — souvent disponible via le gestionnaire de paquets système
 ```
 
 ## 3. Secrets : générés dans le cluster
 
-**Depuis le 2026-10-27, le cluster n'a plus besoin de clé age ni de KSOPS.** Chaque service reçoit ses Secrets de `scripts/lib/cluster-secrets.py`, appelé par l'installeur avant la synchronisation : valeurs aléatoires générées dans le cluster, jamais écrites dans le dépôt, jamais affichées, jamais écrasées à une relance. Le secret OIDC côté Authentik est toujours dérivé de celui du service. Seul paramètre à fournir : `MYOWN_ADMIN_EMAIL` (compte initial d'Authentik et d'Immich).
+**Aucun secret dans le dépôt, même chiffré, depuis le 2026-11-28** (pas de SOPS, de clé age ni de KSOPS). Chaque service reçoit ses Secrets de `scripts/lib/cluster-secrets.py`, appelé par l'installeur avant la synchronisation : valeurs aléatoires générées dans le cluster, jamais écrites dans le dépôt, jamais affichées, jamais écrasées à une relance. Le secret OIDC côté Authentik est toujours dérivé de celui du service. Seul paramètre à fournir : `MYOWN_ADMIN_EMAIL` (compte initial d'Authentik et d'Immich).
 
 **Conséquence** : ces Secrets n'existent plus que dans le cluster, leur sauvegarde est indispensable (`notes-techniques.md`, étape 3 de l'installation indépendante).
 
-La clé age (`~/.config/sops/age/keys.txt`, jamais dans git, à sauvegarder soi-même) ne sert plus qu'aux fichiers chiffrés **hors cluster** de l'installation de l'auteur : configurations WireGuard de l'hôte (`wireguard/`, `wireguard-mail-relay/`), notes d'identifiants admin (`gitops/secrets/argocd/`, `gitops/secrets/uptime-kuma/`), et les anciens fichiers chiffrés encore présents dans le dépôt jusqu'à leur retrait.
+Les configurations d'hôte (WireGuard) sont copiées dans le Secret `myown-backup/host-config` par les scripts WireGuard, et sauvegardées avec les autres. Le garde-fou `scripts/check-no-secret-files.py` (hook `pre-commit` et CI) refuse tout fichier secret dans le dépôt.
 
 ## 4. Créer le cluster
 
@@ -71,20 +65,11 @@ kubectl patch configmap argocd-cmd-params-cm -n argocd --type merge \
 kubectl rollout restart deployment argocd-server -n argocd
 ```
 
-**Mot de passe admin stable** (recommandé, évite de reproduire le piège `akadmin` documenté dans `notes-techniques.md` — sans ça, ArgoCD génère un mot de passe aléatoire à chaque install, jamais persisté) : restaurer le hash bcrypt déjà chiffré dans le dépôt plutôt que de garder celui généré à l'installation.
-
-```bash
-BCRYPT=$(sops -d --extract '["ARGOCD_ADMIN_PASSWORD_BCRYPT"]' gitops/secrets/argocd/argocd.sops.yaml)
-kubectl patch secret argocd-secret -n argocd --type merge \
-  -p "{\"stringData\":{\"admin.password\":\"$BCRYPT\",\"admin.passwordMtime\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}"
-kubectl delete secret argocd-initial-admin-secret -n argocd
-```
-
-Identifiants dans `gitops/secrets/argocd/argocd.sops.yaml` (hors GitOps, comme le bootstrap ArgoCD lui-même — ArgoCD ne peut pas déchiffrer via KSOPS un secret dont il a besoin pour exister).
+**Mot de passe admin** : celui qu'ArgoCD génère à l'installation, dans le Secret `argocd/argocd-initial-admin-secret`, copié dans le coffre par `myown-admin coffre` (entrée « ArgoCD — admin »). Ne pas supprimer ce Secret : c'est la seule copie du mot de passe dans le cluster.
 
 ## 6. KSOPS : retiré
 
-Plus aucune Application ne déchiffre de fichier SOPS depuis le 2026-10-27 (section 3) ; l'installeur n'installe plus KSOPS. Sur une installation antérieure, le patch KSOPS de `argocd-repo-server` reste en place sans effet.
+Plus aucune Application ne déchiffre de fichier SOPS depuis le 2026-10-27, et le dépôt n'en contient plus depuis le 2026-11-28 (section 3). Sur une installation antérieure, le patch KSOPS de `argocd-repo-server` reste en place sans effet ; il peut être retiré avec `kubectl rollout undo` ou en réappliquant ArgoCD.
 
 ## 7. Health check ArgoCD pour Prometheus Operator
 
@@ -138,7 +123,7 @@ Pas requis pour utiliser le cluster de dev — pertinent surtout à partir du vr
 scripts/wireguard-setup.sh
 ```
 
-Nécessite `sudo` de façon interactive (installation du paquet, écriture dans `/etc/wireguard/`, activation du service) — à lancer directement dans votre terminal. Écrit la config serveur chiffrée dans `wireguard/wg0.conf.sops.yaml` et une config cliente locale (jamais commitée) à transférer à votre appareil. Relancer le même script avec `MYOWN_WG_PEER_NAME=<nom>` ajoute un nouveau pair sans toucher à la configuration existante.
+Nécessite `sudo` de façon interactive (installation du paquet, écriture dans `/etc/wireguard/`, activation du service) — à lancer directement dans votre terminal. Écrit la config serveur dans `/etc/wireguard/wg0.conf`, en copie une version dans la sauvegarde des secrets (`myown-backup/host-config`, par `scripts/host-config-backup.sh`), et écrit une config cliente locale (jamais commitée) à transférer à votre appareil. Sur un serveur repris après la perte du disque, le script remet d'abord la configuration sauvegardée en place. Relancer le même script avec `MYOWN_WG_PEER_NAME=<nom>` ajoute un nouveau pair sans toucher à la configuration existante.
 
 ## 13. Jellyfin — droits admin via Authentik
 
@@ -363,7 +348,7 @@ scripts/watchdog-setup.sh
 
 Nécessite `sudo` de façon interactive (unités systemd, `/var/lib/myown-watchdog/`, redémarrage de `k3s`) — à lancer directement dans votre terminal. Installe `scripts/watchdog-check.sh` vers `/usr/local/bin/myown-watchdog-check.sh`, plus `myown-watchdog.timer` (déclenche un contrôle toutes les 60s par défaut) et `myown-watchdog.service` (`Type=oneshot`, pas un démon).
 
-Vérifie l'API k3s (`k3s kubectl get --raw /healthz`) ; après 3 échecs consécutifs, redémarre automatiquement `k3s.service` — plafonné à 3 tentatives par heure au-delà desquelles le watchdog abandonne plutôt que de boucler indéfiniment. Notifie le salon Matrix `#etat-du-systeme` (même compte `alertbot` qu'Uptime Kuma, jeton déchiffré à la volée depuis `gitops/secrets/uptime-kuma/uptime-kuma.sops.yaml` via `sops` — pas de secret dupliqué sur l'hôte) une fois le cluster de nouveau joignable — les notifications sont mises en file localement (`/var/lib/myown-watchdog/pending-notifications`) et retentées à chaque contrôle tant que Tuwunel n'est pas joignable, puisqu'il tourne lui-même dans le cluster surveillé (même angle mort que celui déjà assumé pour Uptime Kuma).
+Vérifie l'API k3s (`k3s kubectl get --raw /healthz`) ; après 3 échecs consécutifs, redémarre automatiquement `k3s.service` — plafonné à 3 tentatives par heure au-delà desquelles le watchdog abandonne plutôt que de boucler indéfiniment. Notifie le salon Matrix `#etat-du-systeme` (bot de MyOwn, identifiants lus dans le Secret `tuwunel/tuwunel-bot` au moment de l'envoi — aucun secret sur l'hôte) une fois le cluster de nouveau joignable — les notifications sont mises en file localement (`/var/lib/myown-watchdog/pending-notifications`) et retentées à chaque contrôle tant que Tuwunel n'est pas joignable, puisqu'il tourne lui-même dans le cluster surveillé (même angle mort que celui déjà assumé pour Uptime Kuma).
 
 Réglable via `MYOWN_WD_THRESHOLD`, `MYOWN_WD_MAX_REMEDIATIONS_PER_HOUR`, `MYOWN_WD_INTERVAL` (voir l'en-tête du script). Vérification :
 
@@ -380,9 +365,9 @@ Après le premier déploiement de Mailu (et à chaque fois qu'un doute existe su
 
 ```bash
 # 1. Active l'API admin de Mailu si ce n'est pas déjà fait — voir le bloc
-#    admin.extraEnvVars de gitops/apps/templates/mailu.yaml (API_TOKEN, secret SOPS
-#    gitops/secrets/mailu/mailu.sops.yaml).
-export MAILU_API_TOKEN=$(sops -d gitops/secrets/mailu/mailu.sops.yaml | yq '.stringData.API_TOKEN')
+#    admin.extraEnvVars de gitops/apps/templates/mailu.yaml (API_TOKEN, Secret
+#    mailu/mailu-secrets du cluster).
+export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='{.data.API_TOKEN}' | base64 -d)
 
 # 2. Génère la clé si absente, la relit pour de vrai depuis le disque avant
 #    de la considérer valide, affiche l'enregistrement DNS exact à publier.
