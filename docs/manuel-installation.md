@@ -374,7 +374,7 @@ export MAILU_API_TOKEN=$(kubectl get secret mailu-secrets -n mailu -o jsonpath='
 python3 scripts/mailu-dkim-setup.py offsystem.fr
 ```
 
-Le script n'écrit rien côté DNS lui-même. Mettez à jour `DKIM_PUBKEY` dans `scripts/gandi-mail-dns-setup.sh` avec la valeur affichée (uniquement le contenu de `p=`), puis lancez-le pour publier chez Gandi. Vérifiez la propagation avant de faire confiance à la signature :
+Le script n'écrit rien côté DNS lui-même. Publiez-la avec `scripts/gandi-mail-dns-setup.sh` si votre DNS est chez Gandi : `MYOWN_VPS_IP=<IPv4 du VPS> MYOWN_DKIM_PUBKEY=<contenu de p=> KUBECTL="sudo k3s kubectl" scripts/gandi-mail-dns-setup.sh` (domaine et jeton Gandi lus dans le cluster). Chez un autre fournisseur, créez les mêmes enregistrements à la main. Vérifiez la propagation avant de faire confiance à la signature :
 
 ```bash
 dig +short TXT dkim._domainkey.offsystem.fr
@@ -404,10 +404,10 @@ sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plug
 sudo systemctl enable --now docker
 ```
 
-Puis :
+Puis, avec le domaine de l'installation :
 
 ```bash
-scripts/pihole-setup.sh
+MYOWN_DOMAIN=<domaine> scripts/pihole-setup.sh
 ```
 
 Nécessite `sudo` (gestion de conteneur, répertoire de données sous `/opt`) — à lancer directement dans votre terminal. Idempotent : un second passage ne recrée pas le conteneur, mais réapplique toujours les overrides DNS locaux (utile après un `git pull` qui ajoute un nouveau service public).

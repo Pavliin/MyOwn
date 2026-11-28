@@ -31,7 +31,7 @@ spec:
       # Required alongside hostNetwork: true, or DNS resolution falls back
       # to the host's own /etc/resolv.conf instead of the in-cluster
       # resolver — would break Tuwunel's own internal lookups (e.g. its
-      # OIDC calls to authentik.offsystem.fr via the split-horizon
+      # OIDC calls to authentik.<domain> via the split-horizon
       # CoreDNS override). Same gotcha already documented for LiveKit.
       dnsPolicy: ClusterFirstWithHostNet
       # Kubernetes auto-injects Docker-links-style env vars for every

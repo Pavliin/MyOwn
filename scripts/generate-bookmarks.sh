@@ -10,14 +10,14 @@
 # in-front-of-the-family principle.
 #
 # Usage:
-#   scripts/generate-bookmarks.sh [DOMAIN] [OUTPUT_FILE]
+#   scripts/generate-bookmarks.sh DOMAIN [OUTPUT_FILE]
 #
-#   DOMAIN       defaults to offsystem.fr
+#   DOMAIN       the installation's domain (required)
 #   OUTPUT_FILE  defaults to myown-favoris.html ; use "-" for stdout
 
 set -euo pipefail
 
-DOMAIN="${1:-offsystem.fr}"
+DOMAIN="${1:?Usage : generate-bookmarks.sh DOMAINE [FICHIER]}"
 OUTPUT_FILE="${2:-myown-favoris.html}"
 ADD_DATE="$(date +%s)"
 

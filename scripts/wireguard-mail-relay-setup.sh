@@ -129,7 +129,7 @@ if "${K[@]}" get namespace myown-backup >/dev/null 2>&1; then
     printf '{"data":{"vps--%s.conf":"%s"}}' "$IFACE" "$B64" | "${K[@]}" patch secret host-config -n myown-backup --type merge --patch-file /dev/stdin >/dev/null
   else
     "${K[@]}" create secret generic host-config -n myown-backup --from-file="vps--$IFACE.conf=$WORKDIR/$IFACE.conf" >/dev/null
-    "${K[@]}" label secret host-config -n myown-backup myown.offsystem.fr/generated=true >/dev/null
+    "${K[@]}" label secret host-config -n myown-backup myown/generated=true >/dev/null
   fi
   unset B64
   echo "myown-backup/host-config à jour (vps--$IFACE.conf)."

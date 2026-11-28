@@ -1,25 +1,27 @@
 #!/usr/bin/env bash
 # Installs and configures Postfix on the VPS façade as a dumb relay for
-# offsystem.fr: accepts mail on the public :25, forwards it straight to
-# Mailu through the WireGuard mail-relay tunnel (wireguard-mail-relay/)
-# via the transport map in mail-relay-vps/postfix/transport. No DKIM
+# the installation's domain: accepts mail on the public :25, forwards it
+# straight to Mailu through the WireGuard mail-relay tunnel
+# (wireguard-mail-relay/) via a transport map generated here. No DKIM
 # signing here — Rspamd already signs on the Mailu side, this VPS only
 # relays bytes.
 #
-# Meant to run from the machine holding this git repo (dev today) — like
-# scripts/wireguard-mail-relay-setup.sh, it applies everything on the VPS
-# remotely over SSH (passwordless sudo on the `ubuntu` account, see
-# notes-techniques.md's "VPS façade OVH" section). Idempotent: safe to
-# re-run after editing mail-relay-vps/postfix/transport or this script.
+# Like scripts/wireguard-mail-relay-setup.sh, it applies everything on the
+# VPS remotely over SSH (an account with passwordless sudo there).
+# Idempotent: safe to re-run.
 #
-# Env vars (all optional):
-#   MYOWN_PFVPS_VPS_HOST     ssh user@host, default "ubuntu@51.178.46.161"
-#   MYOWN_PFVPS_VPS_SSH_KEY  default "$HOME/.ssh/id_ed25519_ovh_vps"
+# Env vars:
+#   MYOWN_PFVPS_VPS_HOST     ssh user@host of the VPS (required)
+#   MYOWN_PFVPS_VPS_SSH_KEY  default "$HOME/.ssh/id_ed25519"
+#   MYOWN_PFVPS_HOME_IP      tunnel address of the home server running Mailu
+#                             (required, e.g. 10.100.1.2 — the client config
+#                             written by wireguard-mail-relay-setup.sh)
+#   MYOWN_PFVPS_RELAY_DOMAIN mail domain; default: the `root` Application's
+#                             `domain` value, read through $KUBECTL
 #   MYOWN_PFVPS_MAILNAME     the relay's own hostname (myhostname), default
-#                             "mail.offsystem.fr" — matches the future MX
-#                             record, deliberately distinct from
-#                             mailu.offsystem.fr (webmail/admin at home)
-#   MYOWN_PFVPS_RELAY_DOMAIN default "offsystem.fr"
+#                             "mail.<domain>" — matches the MX record,
+#                             deliberately distinct from mailu.<domain>
+#                             (webmail/admin at home)
 #   MYOWN_PFVPS_TUNNEL_SUBNET default "10.100.1.0/24" — added to
 #                             mynetworks so Mailu's outbound mail relays
 #                             through here without SMTP AUTH (the tunnel
@@ -27,17 +29,22 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VPS_HOST="${MYOWN_PFVPS_VPS_HOST:-ubuntu@51.178.46.161}"
-VPS_SSH_KEY="${MYOWN_PFVPS_VPS_SSH_KEY:-$HOME/.ssh/id_ed25519_ovh_vps}"
-MAILNAME="${MYOWN_PFVPS_MAILNAME:-mail.offsystem.fr}"
-RELAY_DOMAIN="${MYOWN_PFVPS_RELAY_DOMAIN:-offsystem.fr}"
+VPS_HOST="${MYOWN_PFVPS_VPS_HOST:?Définissez MYOWN_PFVPS_VPS_HOST (utilisateur@hôte du VPS).}"
+VPS_SSH_KEY="${MYOWN_PFVPS_VPS_SSH_KEY:-$HOME/.ssh/id_ed25519}"
+HOME_IP="${MYOWN_PFVPS_HOME_IP:?Définissez MYOWN_PFVPS_HOME_IP (adresse du serveur Mailu dans le tunnel, ex. 10.100.1.2).}"
+read -r -a K <<<"${KUBECTL:-kubectl}"
+RELAY_DOMAIN="${MYOWN_PFVPS_RELAY_DOMAIN:-$("${K[@]}" get application root -n argocd -o jsonpath='{.spec.source.helm.valuesObject.domain}' 2>/dev/null || true)}"
+[ -n "$RELAY_DOMAIN" ] || { echo "Domaine introuvable : définissez MYOWN_PFVPS_RELAY_DOMAIN." >&2; exit 1; }
+MAILNAME="${MYOWN_PFVPS_MAILNAME:-mail.$RELAY_DOMAIN}"
 TUNNEL_SUBNET="${MYOWN_PFVPS_TUNNEL_SUBNET:-10.100.1.0/24}"
-TRANSPORT_FILE="$REPO_ROOT/mail-relay-vps/postfix/transport"
 
 step() { echo -e "\n\033[1;34m==> $1\033[0m"; }
 
-[ -f "$TRANSPORT_FILE" ] || { echo "Introuvable : $TRANSPORT_FILE"; exit 1; }
+# Table de transport : le domaine part directement vers Mailu par le tunnel,
+# sans résolution MX (crochets autour de l'hôte). Générée ici, jamais versionnée.
+TRANSPORT_FILE="$(mktemp)"
+trap 'rm -f "$TRANSPORT_FILE"' EXIT
+printf '%s    smtp:[%s]:25\n' "$RELAY_DOMAIN" "$HOME_IP" >"$TRANSPORT_FILE"
 
 step "Copie de la table de transport sur le VPS"
 scp -i "$VPS_SSH_KEY" "$TRANSPORT_FILE" "$VPS_HOST:/tmp/postfix-transport"
@@ -88,5 +95,5 @@ ssh -i "$VPS_SSH_KEY" "$VPS_HOST" "
 "
 
 step "Terminé"
-echo "Postfix actif sur le VPS, relay_domains=${RELAY_DOMAIN} -> transport vers ${TUNNEL_SUBNET%.*}.2:25 via le tunnel."
+echo "Postfix actif sur le VPS, relay_domains=${RELAY_DOMAIN} -> transport vers ${HOME_IP}:25 via le tunnel."
 echo "Prochaine étape : test interne (mail envoyé depuis le VPS vers une adresse @${RELAY_DOMAIN}, confirmé reçu côté Mailu), avant tout DNS public."

@@ -72,7 +72,7 @@ set -euo pipefail
 
 TARGET="${MYOWN_TARGET:-k3s}"
 case "$TARGET" in k3s|k3d) ;; *) echo "MYOWN_TARGET doit valoir k3s ou k3d" >&2; exit 1 ;; esac
-# Versions qui tournent réellement sur le mini PC (relevé du 2026-10-10) —
+# Versions qui tournent réellement sur le serveur (relevé du 2026-10-10) —
 # une réinstallation reproduit la production plutôt que « la dernière ».
 # renovate: datasource=github-releases depName=k3s-io/k3s versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\+k3s(?<build>\d+)$
 K3S_VERSION="${MYOWN_K3S_VERSION:-v1.36.3+k3s1}"
@@ -165,7 +165,7 @@ else
   step "Limites inotify du noyau"
   # Ubuntu limite à 128 les instances inotify par utilisateur : trop peu pour
   # un nœud Kubernetes (kubelet, containerd et beaucoup d'applications
-  # surveillent des fichiers). Vu sur le mini PC avec ~40 pods : systemctl
+  # surveillent des fichiers). Vu sur le serveur avec ~40 pods : systemctl
   # lui-même échoue en « Failed to allocate directory watch: Too many open
   # files » (2026-10-15). Valeurs couramment recommandées pour un nœud k8s.
   INOTIFY_CONF=/etc/sysctl.d/90-myown-inotify.conf
@@ -184,7 +184,7 @@ else
   # 26.04 7.0.0-42/43, cette restriction fait tourner les conteneurs sous le
   # label empilé « cri-containerd.apparmor.d//&unconfined », que le profil de
   # containerd ne reconnaît pas pour les signaux : Postgres, gosu, tini se
-  # bloquent (vu sur le mini PC, voir notes-techniques.md). Sans effet si le
+  # bloquent (vu sur le serveur, voir notes-techniques.md). Sans effet si le
   # noyau n'a pas ce réglage.
   APPARMOR_CONF=/etc/sysctl.d/60-myown-apparmor-containerd.conf
   if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_unconfined ]; then
@@ -206,11 +206,11 @@ else
   step "Résolveurs DNS du cluster"
   # CoreDNS relaie les noms externes vers les résolveurs de l'hôte, un au
   # hasard par requête. Mailu refuse de démarrer si le résolveur ne valide
-  # pas DNSSEC — sur le mini PC, Pi-hole ne valide pas (1 requête sur 3),
+  # pas DNSSEC — sur le serveur, Pi-hole ne valide pas (1 requête sur 3),
   # dans une VM aucun ne valide : démarrage au hasard, ou jamais (vu en VM,
   # 2026-10-10). k3s reçoit donc ses propres résolveurs, qui valident tous
   # les deux. N'affecte que les pods : l'hôte et le réseau local gardent
-  # leur DNS (Pi-hole compris). Noms internes et *.offsystem.fr : toujours
+  # leur DNS (Pi-hole compris). Noms internes et *.<domaine> : toujours
   # résolus par CoreDNS (coredns-custom.yaml). Quad9 (choisi à l'origine)
   # refuse toute requête depuis la France depuis fin 2026 (REFUSED, EDE 18
   # « French legal constraints ») : remplacé par Google, autre opérateur

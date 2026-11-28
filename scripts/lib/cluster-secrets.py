@@ -36,7 +36,7 @@ import sys
 import tomllib
 
 KUBECTL = shlex.split(os.environ.get("KUBECTL", "kubectl"))
-LABEL = "myown.offsystem.fr/generated"
+LABEL = "myown/generated"
 TRACKING = "argocd.argoproj.io/tracking-id"
 SYNC_OPTIONS = "argocd.argoproj.io/sync-options"
 

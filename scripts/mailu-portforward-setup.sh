@@ -12,7 +12,7 @@
 # creation* to expose anything new on the host at all — meaning fixing
 # this "properly" would mean recreating the whole dev cluster a third
 # time, for a cluster this project is going to abandon anyway once Mailu
-# migrates to the mini PC (real k3s, hostPort works natively there, no
+# migrates to the server (real k3s, hostPort works natively there, no
 # port-mapping translation layer). A persistent port-forward is the
 # deliberately cheap, disposable stand-in for that migration — see
 # mail-relay-vps/README.md.

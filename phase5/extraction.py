@@ -39,7 +39,7 @@ CET/CEST — the same "don't trust LLM arithmetic for something code can
 do exactly" judgment call already applied elsewhere in this project.
 
 Usage:
-    export PHASE5_SSH_HOST=192.168.1.143   # mini PC; unset = dev cluster
+    export PHASE5_SSH_HOST=<serveur>   # unset = local cluster
     python3 phase5/extraction.py <sender> <subject> <body-file>
 """
 
@@ -209,7 +209,7 @@ def extract_from_email(sender: str, subject: str, body: str, current_date: str |
                 "think": False,
                 "stream": False,
             },
-            # Real timeout hit live: the mini PC's Ollama runs CPU-only
+            # Real timeout hit live: the server's Ollama runs CPU-only
             # (~3.4 tokens/s, confirmed in its own logs) — 120s was too
             # short for a longer mail body (a newsletter's full text is a
             # couple thousand tokens of context). 600s covers it with

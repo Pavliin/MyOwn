@@ -49,7 +49,7 @@ PLUGIN_NAME = "Authentik SSO"
 PLUGIN_ID = "f4c1d2a3b5e647899abcdef012345678"
 PLUGIN_REPO_URL = "https://scottfridwin.github.io/jellyfin-plugin-authentik/manifest.json"
 
-# authentik.offsystem.fr, not myown-authentik.local: this is what Authentik
+# authentik.<domain>, not myown-authentik.local: this is what Authentik
 # mirrors into the browser login redirect too (Host of whichever request
 # fetched discovery/config) — see notes-techniques.md, "Nom de domaine réel
 # + Let's Encrypt". Resolves internally post split-horizon DNS regardless.
@@ -173,7 +173,7 @@ s.post(
         "ClientSecret": SSO_CLIENT_SECRET,
         "AdminGroup": "myown-admins",  # groupe des admins de MyOwn (blueprint admins.yaml)
         "AllowedGroup": "",
-        # Real bug found live once jellyfin.offsystem.fr (real domain, HTTPS
+        # Real bug found live once jellyfin.<domain> (real domain, HTTPS
         # via Traefik) existed alongside myown-jellyfin.local (plain HTTP):
         # the plugin builds its redirect_uri from the raw inbound
         # scheme/Host it sees from Kestrel, not any X-Forwarded-* header —

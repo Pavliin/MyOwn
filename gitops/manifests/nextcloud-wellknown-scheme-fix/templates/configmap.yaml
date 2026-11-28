@@ -1,5 +1,5 @@
 # Real bug found live (2026-08-24), while wiring up Mailu's webmail CardDAV
-# integration: https://nextcloud.offsystem.fr/.well-known/carddav (and the
+# integration: https://nextcloud.<domain>/.well-known/carddav (and the
 # same rule for /caldav) redirects to http://, not https://. Root cause:
 # the redirect target in Nextcloud's own shipped .htaccess
 # (`RewriteRule ^\.well-known/carddav /remote.php/dav/ [R=301,L]`) is a

@@ -69,7 +69,7 @@ spec:
               # added. before-starting runs on every container start instead,
               # which is safe since both occ calls below are idempotent.
               #
-              # Real gap found on a genuinely fresh install (mini PC bare-metal
+              # Real gap found on a genuinely fresh install (server bare-metal
               # bootstrap, 2026-08-20): before-starting fires *before* the base
               # image's own first-run install, so on container #1 ever, occ
               # isn't functional yet — the first `||` pair fails both branches,
@@ -92,7 +92,7 @@ spec:
                 # app (architecture.md §2, "one app per use case") — avoids
                 # two uncoordinated photo libraries. app:disable is idempotent.
                 php occ app:disable photos || true
-                # authentik.offsystem.fr, not myown-authentik.local: Authentik
+                # authentik.<domain>, not myown-authentik.local: Authentik
                 # mirrors the Host of whichever request fetches discovery into
                 # every URL in the returned document, including the one used
                 # for the browser login redirect — so this exact hostname is

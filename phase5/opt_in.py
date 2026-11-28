@@ -24,8 +24,8 @@ rather than assuming intent.
 Usage:
     export TUWUNEL_ALERTBOT_TOKEN=...
     export NEXTCLOUD_APP_PASSWORD=...   # for the TARGET user's own uid, not the bot's
-    export PHASE5_SSH_HOST=192.168.1.143   # mini PC; unset = dev cluster
-    python3 phase5/opt_in.py @robin:offsystem.fr ee9952eac6e5fc9bf11721e8376b405aeb60ec2a843f88691e16bca411a06ecc mail
+    export PHASE5_SSH_HOST=<serveur>   # unset = local cluster
+    python3 phase5/opt_in.py @<utilisateur>:<domaine> <identifiant-nextcloud> mail
 """
 
 import os

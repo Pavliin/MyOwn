@@ -4,7 +4,7 @@ half is sieve_writer.py). Only ever called after a real human
 confirmation (opt_in.py/matrix_dm.py) — this module itself has no
 concept of consent, it just writes what it's told.
 
-Calendar name confirmed live via PROPFIND against @robin's real account
+Calendar name confirmed live via PROPFIND against a real account
 (`personal`, displayed as "Personnel") rather than assumed — same
 verification discipline as the original mail-pipeline prototype
 (notes-techniques.md: "confirmé PROPFIND, pas deviné").
@@ -29,7 +29,7 @@ other half of actually getting it right.
 
 Usage:
     export NEXTCLOUD_APP_PASSWORD=...   # for the TARGET user's own uid
-    export PHASE5_SSH_HOST=192.168.1.143
+    export PHASE5_SSH_HOST=<serveur>
     python3 phase5/caldav_writer.py <nextcloud_uid> event "Titre" 2026-09-18T12:15:00Z 2026-09-18T13:15:00Z
     python3 phase5/caldav_writer.py <nextcloud_uid> task "Titre" [2026-10-05T00:00:00Z]
 """

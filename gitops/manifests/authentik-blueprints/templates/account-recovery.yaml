@@ -39,7 +39,7 @@ data:
       # such dependency and works even if Mailu/the mail relay is down.
       #
       # The admin-generated-link path (scripts/... via ak shell, see
-      # notes-techniques.md — same mechanism used for Katia, who has no
+      # notes-techniques.md — same mechanism used for a family member who has no
       # TOTP enrolled) must keep working exactly as before: that link
       # plans this flow with PLAN_CONTEXT_PENDING_USER already set, so
       # myown-recovery-skip-if-preidentified skips identification+MFA

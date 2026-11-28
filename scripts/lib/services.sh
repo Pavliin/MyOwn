@@ -55,7 +55,7 @@ declare -A SVC_DEPS=(
 
 # Réglages à faire sur la box internet (redirections de ports vers la machine
 # MyOwn), affichés à l'installation. Uniquement ce qui a été réellement
-# nécessaire sur le mini PC (Freebox) — manuel-installation.md §16-17,
+# nécessaire sur la box — manuel-installation.md §16-17,
 # notes-techniques.md. Hors box mais signalé aussi quand c'est bloquant.
 declare -A SVC_BOX=(
   [livekit]="7881/tcp et 7882/udp (média des appels) + 5349/tcp (TURN, indispensable pour les mobiles)"

@@ -72,21 +72,21 @@ spec:
           storage: /data/acme.json
           # Validated on the staging CA first (2026-08-22): real
           # "(STAGING) Let's Encrypt" cert obtained and served for
-          # offsystem.fr/*.offsystem.fr, confirmed via openssl s_client —
+          # <domain>/*.<domain>, confirmed via openssl s_client —
           # proved the DNS-01 pipeline end-to-end before touching
           # production rate limits. No caServer override here now:
           # Traefik's own default is the real production ACME directory.
           dnsChallenge:
             provider: __DNS_PROVIDER__
-    # Real gap found deploying Mailu on the mini PC (2026-08-24): the dev
+    # Real gap found deploying Mailu on the server (2026-08-24): the dev
     # cluster's mailu-outpost-callback IngressRoute (gitops/manifests/
     # mailu-forwardauth/) routes cross-namespace (mailu -> authentik) and
     # had always worked there with no explicit flag set anywhere in this
     # repo — turns out to depend on an undocumented default that isn't
     # actually identical between the two clusters' bundled Traefik
-    # versions (dev: 3.6.13, mini PC: 3.7.8, confirmed via
+    # versions (dev: 3.6.13, server: 3.7.8, confirmed via
     # `kubectl get helmchart traefik -o jsonpath='{.spec.image.tag}'` on
-    # each). The mini PC's Traefik rejected the route outright ("service
+    # each). The server's Traefik rejected the route outright ("service
     # authentik/authentik-server not in the parent resource namespace
     # mailu"). Setting this explicitly removes the dependency on whatever
     # each version's default happens to be.

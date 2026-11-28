@@ -19,14 +19,14 @@ create a fresh room every time it has something to propose.
 
 Usage:
     export TUWUNEL_ALERTBOT_TOKEN=$(python3 -c 'import sys; sys.path.insert(0, "scripts/lib"); from matrix_bot import bot_session; print(bot_session("<domaine>", "phase5")[1])')
-    python3 phase5/matrix_dm.py @akadmin:offsystem.fr "Un test de proposition. Réponds oui ou non."
+    MYOWN_DOMAIN=<domaine> python3 phase5/matrix_dm.py @akadmin:<domaine> "Un test de proposition. Réponds oui ou non."
     # Sends, then blocks on a real /sync long-poll (up to 5 min) for a
     # reply, and prints it.
 
 Requires the target user to already exist on the homeserver (logged in at
 least once via SSO) — Matrix can't invite an account nobody has created
 yet, confirmed live against the dev cluster: a profile lookup for
-@akadmin:offsystem.fr 404s until that first login happens.
+@akadmin:<domaine> 404s until that first login happens.
 """
 
 import json
@@ -36,9 +36,10 @@ import time
 
 import requests
 
-BASE = os.environ.get("TUWUNEL_URL", "https://tuwunel.offsystem.fr")
+DOMAIN = os.environ.get("MYOWN_DOMAIN") or sys.exit("MYOWN_DOMAIN est obligatoire (domaine de l'installation).")
+BASE = os.environ.get("TUWUNEL_URL", f"https://tuwunel.{DOMAIN}")
 TOKEN = os.environ.get("TUWUNEL_ALERTBOT_TOKEN")
-BOT_USER_ID = "@alertbot:offsystem.fr"
+BOT_USER_ID = os.environ.get("TUWUNEL_BOT_USER_ID", f"@alertbot:{DOMAIN}")
 
 
 def info(msg: str) -> None:
@@ -155,7 +156,7 @@ def main() -> None:
     if not TOKEN:
         raise SystemExit("Set TUWUNEL_ALERTBOT_TOKEN (see this script's usage notes).")
     if len(sys.argv) != 3:
-        raise SystemExit('Usage: matrix_dm.py <@user:offsystem.fr> "message"')
+        raise SystemExit('Usage: matrix_dm.py <@utilisateur:domaine> "message"')
     target, text = sys.argv[1], sys.argv[2]
 
     room_id = get_or_create_dm(target)

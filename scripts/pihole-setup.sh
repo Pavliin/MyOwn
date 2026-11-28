@@ -39,12 +39,14 @@
 #   MYOWN_PIHOLE_LAN_IP      this host's LAN IP, default auto-detected
 #   MYOWN_PIHOLE_LOCAL_HOSTS space-separated FQDNs to resolve directly to
 #                            MYOWN_PIHOLE_LAN_IP instead of round-tripping
-#                            through the Freebox's public IP + hairpin NAT
+#                            through the box's public IP + hairpin NAT
 #                            (same split-horizon reasoning as
 #                            gitops/bootstrap/coredns-custom.yaml, this
 #                            time for LAN clients instead of in-cluster
-#                            ones) — default: every offsystem.fr hostname served by the cluster
-#                            (same list as the cluster-side rewrites in coredns-custom.yaml)
+#                            ones) — default: every <service>.<MYOWN_DOMAIN> hostname served by the
+#                            cluster (same list as the rewrites in coredns-custom.yaml)
+#   MYOWN_DOMAIN             the installation's domain (required unless
+#                            MYOWN_PIHOLE_LOCAL_HOSTS is given)
 
 set -euo pipefail
 
@@ -55,7 +57,11 @@ WEB_PORT="${MYOWN_PIHOLE_WEB_PORT:-8081}"
 DATA_DIR="${MYOWN_PIHOLE_DATA_DIR:-/opt/myown-pihole/etc-pihole}"
 TZ_VALUE="${MYOWN_PIHOLE_TZ:-Europe/Paris}"
 UPSTREAMS="${MYOWN_PIHOLE_UPSTREAMS:-1.1.1.1;8.8.8.8}"
-LOCAL_HOSTS="${MYOWN_PIHOLE_LOCAL_HOSTS:-authentik.offsystem.fr vaultwarden.offsystem.fr nextcloud.offsystem.fr immich.offsystem.fr tuwunel.offsystem.fr jellyfin.offsystem.fr livekit.offsystem.fr livekit-jwt.offsystem.fr status.offsystem.fr mailu.offsystem.fr uptime.offsystem.fr argocd.offsystem.fr grafana.offsystem.fr ollama.offsystem.fr}"
+if [ -z "${MYOWN_PIHOLE_LOCAL_HOSTS:-}" ]; then
+  D="${MYOWN_DOMAIN:?Définissez MYOWN_DOMAIN (domaine de l’installation) ou MYOWN_PIHOLE_LOCAL_HOSTS.}"
+  MYOWN_PIHOLE_LOCAL_HOSTS="$(for s in authentik vaultwarden nextcloud immich tuwunel jellyfin livekit livekit-jwt status mailu uptime argocd grafana ollama; do printf '%s.%s ' "$s" "$D"; done)"
+fi
+LOCAL_HOSTS="${MYOWN_PIHOLE_LOCAL_HOSTS% }"
 
 step() { echo -e "\n\033[1;34m==> $1\033[0m"; }
 
@@ -73,7 +79,7 @@ sudo docker info >/dev/null 2>&1 || { echo "Docker installé mais injoignable (d
 # Corrigé une fois pour toutes ici plutôt que redécouvert à chaque
 # installation : désactive le stub listener et repointe /etc/resolv.conf
 # vers le fichier non-stub de systemd-resolved (liste directement les
-# résolveurs amont réels, ex. la Freebox) — la résolution DNS de l'hôte
+# résolveurs amont réels, ex. la box) — la résolution DNS de l'hôte
 # lui-même continue de fonctionner, CoreDNS (qui lit ce même fichier)
 # n'est pas affecté (vérifié en direct : résolution externe et interne
 # toujours correctes après ce changement).
@@ -114,7 +120,7 @@ else
   # les logs Pi-hole sans les complications du mode host (chevauchement
   # potentiel avec les règles iptables de Traefik/klipper sur 80/443).
   # Aucune capacité additionnelle (NET_ADMIN/SYS_TIME) : pas de DHCP Pi-hole
-  # ici (la Freebox reste le serveur DHCP du foyer), principe du moindre
+  # ici (la box reste le serveur DHCP du foyer), principe du moindre
   # privilège (architecture.md §8).
   sudo docker run -d \
     --name "$CONTAINER_NAME" \
@@ -142,7 +148,7 @@ else
   done
 fi
 
-step "Overrides DNS locaux pour *.offsystem.fr (split-horizon LAN)"
+step "Noms locaux des services (split-horizon LAN)"
 LAN_IP="${MYOWN_PIHOLE_LAN_IP:-$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i=="src") print $(i+1)}')}"
 [ -n "$LAN_IP" ] || { echo "Impossible de détecter l'IP LAN — définissez MYOWN_PIHOLE_LAN_IP." >&2; exit 1; }
 sudo docker exec "$CONTAINER_NAME" pihole-FTL --config dns.hosts "[ \"${LAN_IP} ${LOCAL_HOSTS}\" ]" >/dev/null
