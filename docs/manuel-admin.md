@@ -373,6 +373,30 @@ kubectl rollout restart deployment dyndns -n dyndns
 
 Supprimer les deux fichiers ensuite.
 
+### Certificats : vérifier, et que faire quand ça échoue
+
+Traefik est le seul client ACME : il obtient et renouvelle (30 jours avant l'échéance) le certificat Let's Encrypt. Mailu (IMAPS, SMTPS) et LiveKit (TURN/TLS) en veulent un fichier : un CronJob quotidien par service (`mailu-cert-sync`, `livekit-turn-cert-sync`, 05h05 et 05h10, namespace `kube-system`) le copie depuis Traefik dans leur Secret. LiveKit ne le relit qu'au démarrage : il est redémarré quand le certificat change (quelques secondes de coupure, tous les deux mois environ).
+
+```bash
+scripts/certs-status.sh <domaine>                      # certificats de Traefik, Secrets publiés, certificats servis
+KUBECTL="ssh <hôte> sudo k3s kubectl" scripts/certs-status.sh   # sur un serveur distant
+kubectl get jobs -n kube-system | grep cert-sync       # un Job « Failed » est le signal
+kubectl logs -n kube-system job/<job>                  # ce qui a été refusé, et pourquoi
+```
+
+Le Job échoue (jamais en silence) dans quatre cas, et ne touche alors pas à un certificat encore valide :
+
+| Code | Sens | Quoi faire |
+| --- | --- | --- |
+| 1 | aucun certificat utilisable dans `acme.json` (tous périmés, clé qui ne correspond pas, certificat de test) | le renouvellement de Traefik échoue : voir ses journaux (`kubectl logs -n kube-system deploy/traefik \| grep -i acme`), le plus souvent le jeton du fournisseur DNS (erreur 403) → rotation ci-dessus |
+| 2 | publié, mais il expire dans moins de 14 jours | même cause, avec un peu de temps devant soi |
+| 3 | Mailu sert un autre certificat que celui du Secret | `kubectl rollout restart deployment mailu-front -n mailu` |
+| 4 | le cluster n'a pas répondu | relancer : `kubectl create job --from=cronjob/mailu-cert-sync cert-sync-manuel -n kube-system` |
+
+Uptime Kuma prévient aussi dans le salon « État du système » avant l'expiration du certificat des noms publics (réglages « expiration TLS » de Kuma). Aucun message n'est envoyé quand un Job échoue : à regarder avec la commande ci-dessus après un incident, ou de temps en temps.
+
+Un cluster de dev qui n'a pas le jeton DNS de la prod ne renouvelle rien : ses certificats finissent périmés, sans autre conséquence. Lui donner un jeton **à lui** (un jeton distinct de celui de la prod, révocable séparément), puis `kubectl rollout restart deployment traefik -n kube-system`.
+
 ## Pi-hole — DNS filtrant
 
 - **Admin** (LAN/VPN) : `http://<IP LAN du mini PC>:8081/admin` — pas de
