@@ -269,11 +269,12 @@ def init_admin_user(email, username, name, domain, forced):
     deadline = time.time() + 600
     while True:
         out = ak_shell(AK_ADMIN_USER, payload)
-        # Le groupe vient d'un blueprint appliqué par le worker d'Authentik :
-        # quelques minutes au premier démarrage.
-        if out.get("error") != "group-missing" or time.time() > deadline:
+        # Le groupe et le flow de récupération viennent de blueprints appliqués
+        # par le worker d'Authentik : quelques minutes au premier démarrage.
+        if out.get("error") not in ("group-missing", "no-recovery-flow") or time.time() > deadline:
             break
-        say(f"  groupe {ADMIN_GROUP} pas encore créé par son blueprint, nouvel essai dans 15 s...")
+        what = f"groupe {ADMIN_GROUP}" if out["error"] == "group-missing" else "flow de récupération"
+        say(f"  {what} pas encore créé par son blueprint, nouvel essai dans 15 s...")
         time.sleep(15)
     err = out.get("error")
     if err == "group-missing":
@@ -281,7 +282,7 @@ def init_admin_user(email, username, name, domain, forced):
     if err == "email-mismatch":
         die(f"le compte {username} existe déjà avec un autre e-mail ({out['email']}) : choisir --username.")
     if err == "no-recovery-flow":
-        die("aucun flow de récupération sur la marque par défaut (blueprint account-recovery).")
+        die("aucun flow de récupération sur la marque par défaut après 10 min (blueprint account-recovery).")
     if out.get("inactive"):
         say(f"  compte {out['username']} désactivé (remise des clés faite) : laissé hors de {ADMIN_GROUP}")
         return out
