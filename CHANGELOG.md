@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.41](https://github.com/Pavliin/MyOwn/compare/v0.1.40...v0.1.41) (2026-11-29)
+
+### Fonctionnalités
+
+* **alerts:** announce failed Jobs in the administrators' Matrix room ([af34892](https://github.com/Pavliin/MyOwn/commit/af3489242d821825c9490337c3a70489deaa7108))
+* **certs:** certs-status script, Kuma expiry warning and a CI job for the sync ([47481d8](https://github.com/Pavliin/MyOwn/commit/47481d817c6406dcc90578a384b9dc593d900e8c))
+
+### Correctifs
+
+* **certs:** never publish an expired certificate to Mailu or LiveKit ([68cee19](https://github.com/Pavliin/MyOwn/commit/68cee199514fbfcdb68c10088f36d738d23a69fb))
+* **mailu:** only let front reach Dovecot ([6ba1168](https://github.com/Pavliin/MyOwn/commit/6ba1168cb24df9042631d02440a4edb619075e3b))
+* **mailu:** only let Mailu pods reach the admin ([51f0241](https://github.com/Pavliin/MyOwn/commit/51f02413a6c4981bdc44198af4040b3b3458a2ce))
+
+### Documentation
+
+* **alerts:** the failed-Job alert, how to try it, and its limits ([6e94ba4](https://github.com/Pavliin/MyOwn/commit/6e94ba47d8138ff185422e96edb3ba9d2a4fa048))
+* **certs:** how to check certificates, what the sync refuses, and the dev token ([7281a08](https://github.com/Pavliin/MyOwn/commit/7281a087af57b3e424fd064fc80ce781cd74599d))
+* **ia:** say how to clean up an installation that deployed Ollama ([8877c32](https://github.com/Pavliin/MyOwn/commit/8877c32f7de0f48c3fb5975ef6b2e6bf849a83c1))
+* **ia:** take local AI out of the roadmap, make it a background topic ([1d73407](https://github.com/Pavliin/MyOwn/commit/1d73407650db4de0d6f4858064e29e39730f0f3e))
+* **mailu:** record the admin exposure and the second NetworkPolicy ([4a2e784](https://github.com/Pavliin/MyOwn/commit/4a2e784b6f1b79b00d260b4cdf298225532f4ef1))
+* **mailu:** record the passwordless Dovecot finding and its NetworkPolicy ([599e1fc](https://github.com/Pavliin/MyOwn/commit/599e1fc88b15f9f9d5e704d9fb3127eb1dc18377))
 ## [0.1.40](https://github.com/Pavliin/MyOwn/compare/v0.1.39...v0.1.40) (2026-11-29)
 
 ### Fonctionnalités
