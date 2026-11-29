@@ -345,6 +345,28 @@ s'était arrêtée.
   une **déconnexion explicite du webmail** (menu utilisateur → Déconnexion)
   puis une reconnexion.
 
+## IA locale — pipeline mail (Phase 5)
+
+Un CronJob (`phase5-mail`, toutes les 15 minutes) lit la boîte des personnes enrôlées, demande à Ollama d'y repérer des rendez-vous et des tâches, et **propose** chacun à la personne en message privé Matrix (un sondage Oui/Non). Rien n'est écrit dans l'agenda ou les tâches sans un « oui », et le pipeline ne fait rien pour quelqu'un qui n'a pas répondu à sa toute première question (« acceptez-vous ? »). Il suppose Ollama, Mailu, Nextcloud et Tuwunel.
+
+- **Activer le service** : ajouter `phase5-mail` à `apps` dans les valeurs de `root`, puis synchroniser `root`. Le CronJob arrive **suspendu**.
+- **Enrôler quelqu'un** (la personne s'est déjà connectée une fois à Nextcloud et a une boîte Mailu) :
+
+  ```bash
+  export MYOWN_DOMAIN=<domaine>
+  scripts/phase5-enroll.py add prenom.nom@<domaine>
+  ```
+
+  Le script crée un mot de passe d'application Nextcloud et un jeton Mailu, tous deux nommés « MyOwn IA », **sans toucher au mot de passe de la personne**, et les range dans le Secret `phase5-mail/phase5-mail-secrets` (inclus dans la sauvegarde des secrets). Rien n'est affiché. Sur le serveur : `KUBECTL="sudo k3s kubectl"` ; à distance : `PHASE5_SSH_HOST=<serveur>`.
+- **Qui est enrôlé** : `scripts/phase5-enroll.py status` (noms et adresses, jamais de valeur).
+- **Refaire les accès** d'une personne : `add … --rotate` (l'ancien couple est révoqué).
+- **Retirer quelqu'un** : `scripts/phase5-enroll.py remove prenom.nom@<domaine>` révoque les deux accès. Si un identifiant de jeton manque, le script le dit et il faut retirer l'accès à la main (réglages de sécurité de Nextcloud ; jetons de la boîte dans l'administration de Mailu).
+- **Lancer à la main, observer** : `kubectl create job --from=cronjob/phase5-mail phase5-mail-test -n phase5-mail`, puis `kubectl logs -n phase5-mail job/phase5-mail-test`.
+- **Mettre en route / arrêter** : `kubectl patch cronjob phase5-mail -n phase5-mail -p '{"spec":{"suspend":false}}'` (`true` pour arrêter). ArgoCD ignore ce champ, il ne le remet pas.
+- **Couper complètement** pour une personne : la retirer (ci-dessus) ; pour tout le monde : suspendre le CronJob.
+
+Le pipeline lit les mails en lecture seule, n'a pas accès à l'API Kubernetes et se connecte à Mailu par `mailu-front` avec vérification du certificat. Les mails sont analysés par Ollama dans le cluster : leur contenu ne sort pas de l'installation.
+
 ## Uptime Kuma — supervision
 
 - **Admin** (LAN/VPN) : `https://uptime.<domaine>` — identifiants
