@@ -427,3 +427,14 @@ dig @<IP LAN de l'hôte> github.com +short        # résolution normale
 dig @<IP LAN de l'hôte> doubleclick.net +short   # doit renvoyer 0.0.0.0 (bloqué)
 sudo docker logs -f pihole-myown
 ```
+
+## 21. Nœud ami — copie hors machine des sauvegardes
+
+À faire une fois l'installation en service : sans lui, une perte du disque du serveur emporte aussi toutes les sauvegardes des données. Une petite machine chez un ami (Raspberry Pi et disque USB) reçoit chaque nuit une copie chiffrée des dépôts Restic, par un tunnel WireGuard qu'elle ouvre elle-même. Elle n'a besoin ni de k3s ni de nom de domaine.
+
+```bash
+sudo scripts/noeud-ami.sh brancher                      # sur le serveur
+sudo scripts/noeud-ami-installer.sh installer <conf> <dossier>   # sur le nœud ami
+```
+
+Procédure complète, préparation du nœud à la maison avant de le déplacer, et suivi : `manuel-admin.md`, section « Nœud ami ».

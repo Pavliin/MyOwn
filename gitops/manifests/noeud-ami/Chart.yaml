@@ -1,0 +1,5 @@
+apiVersion: v2
+name: noeud-ami
+description: Nightly copy of every service's Restic repository to the friend node (off-site, append-only)
+type: application
+version: 0.1.0

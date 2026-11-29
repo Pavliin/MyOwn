@@ -25,6 +25,11 @@ repoURL: https://github.com/Pavliin/MyOwn.git
 # n'est exposé (défaut le plus sûr). Posé par l'installeur.
 adminSourceRanges: []
 
+# Nœud ami (copie hors machine des sauvegardes) : dépôt rest-server joint par le
+# tunnel wg-ami, posé par scripts/noeud-ami.sh brancher. Vide : pas de copie.
+noeudAmi:
+  url: ""
+
 # Applications déployées. Écrite par scripts/install.sh selon les services
 # choisis (catalogue : scripts/lib/services.sh) ; par défaut, toutes.
 apps:
