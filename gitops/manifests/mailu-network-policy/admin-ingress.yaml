@@ -1,0 +1,33 @@
+# The Mailu admin only answers the other Mailu pods.
+#
+# Same trust problem as Dovecot (dovecot-ingress.yaml): the admin's
+# /internal/... endpoints (what Dovecot, Postfix and front query to know which
+# mailboxes and domains exist, their quotas, how to authenticate) have no
+# authentication of their own, only network reachability. Confirmed on the dev
+# cluster: from the Nextcloud pod, in another namespace,
+# /internal/dovecot/userdb/<mailbox>, /internal/postfix/mailbox/<mailbox> and
+# /internal/postfix/domain/<domain> all answered 200 — any compromised
+# container could list which mailboxes and domains exist.
+#
+# Who legitimately reaches the admin: front (its nginx proxies /admin and
+# answers mail authentication through it), Dovecot and Postfix (their lookups),
+# the webmail, rspamd — all in this namespace. Traefik never talks to the admin
+# (the Ingress targets mailu-front), and the maintenance scripts use
+# `kubectl exec` / `port-forward`, which this policy does not filter.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailu-admin-ingress
+  namespace: mailu
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: mailu
+      app.kubernetes.io/component: admin
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - {protocol: TCP, port: 8080}
