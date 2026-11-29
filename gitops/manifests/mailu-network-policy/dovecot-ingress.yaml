@@ -1,0 +1,45 @@
+# Only `front` may open a connection to Mailu's Dovecot.
+#
+# Why this exists: Mailu's Dovecot does not check passwords. Its passdb is a
+# `dict` served by the admin, which answers
+#   {"password": null, "nopassword": "Y", "allow_real_nets": "<pod subnet>"}
+# so any connection whose source address is inside the pod network is trusted
+# as whichever user it names. The real password check happens in `front`
+# (Dovecot proxy + admin /internal/auth/email), which then relays to Dovecot
+# from its own pod address. That is Mailu's design and it relies on network
+# isolation, which a default k3s cluster does not provide: confirmed on the
+# dev cluster, an IMAP `LOGIN` with a wrong password from the `mailu-admin`
+# pod (or any pod of any namespace) answered `OK`. A compromised Jellyfin,
+# Immich or Roundcube container could therefore have read every mailbox.
+#
+# Who legitimately connects (checked on the dev cluster, not assumed):
+#   - front -> 143 (IMAP), 110 (POP3), 4190 (ManageSieve), 2525 (LMTP);
+#   - Postfix delivers through front:2525 (virtual_transport), Roundcube
+#     reaches IMAP/SMTP/Sieve through front (10143, 10025, 14190), the
+#     admin and rspamd never dial Dovecot. Kubelet probes are `exec`.
+# Port 2102 (Dovecot's auth service) has no client at all and stays closed.
+#
+# Enforced by k3s's embedded network-policy controller (on by default).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailu-dovecot-ingress
+  namespace: mailu
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: mailu
+      app.kubernetes.io/component: dovecot
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: mailu
+              app.kubernetes.io/component: front
+      ports:
+        - {protocol: TCP, port: 143}
+        - {protocol: TCP, port: 110}
+        - {protocol: TCP, port: 4190}
+        - {protocol: TCP, port: 2525}
