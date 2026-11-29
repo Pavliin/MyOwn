@@ -1,0 +1,101 @@
+{{- $c := include "cert-sync.consumer" . | fromJson }}
+{{- $host := printf "%s.%s" $c.hostLabel .Values.domain }}
+# Keeps a service's Secret on the real Let's Encrypt certificate Traefik manages,
+# instead of a second ACME client: there is no cert-manager in this cluster
+# (deliberate choice, see gitops/bootstrap/traefik-acme-helmchartconfig.yaml), so
+# this reads Traefik's own acme.json. What it does and refuses to do is in
+# files/cert_sync.py (and its tests, scripts/test_cert_sync.py).
+#
+# Runs in kube-system because that is where the data is: the `traefik` PVC (RWO,
+# local-path, effectively a hostPath) can only be mounted by a pod in its own
+# namespace. The Secret it writes lives in the consumer's namespace, through the
+# cross-namespace RBAC in rbac.yaml.
+#
+# Daily is far more often than needed (Traefik renews 30 days before expiry) but
+# costs nothing and keeps the drift window small. A non-zero exit fails the Job:
+# that failure is the signal (see docs/manuel-admin.md, « Certificats »).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $c.name }}-script
+  namespace: kube-system
+data:
+  cert_sync.py: |
+{{ .Files.Get "files/cert_sync.py" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $c.name }}
+  namespace: kube-system
+spec:
+  schedule: {{ $c.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: {{ $c.name }}
+          restartPolicy: Never
+          # 65532 is the user Traefik runs as: acme.json is 0600 and owned by it,
+          # and holds every private key the cluster has. Nothing else is needed.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: cert-sync
+              image: alpine/k8s:1.30.0
+              command: ["python3", "/scripts/cert_sync.py"]
+              args:
+                - --host={{ $host }}
+                - --namespace={{ $c.namespace }}
+                - --secret={{ $c.secret }}
+                {{- if $c.probe }}
+                - --probe={{ $c.probe }}
+                {{- end }}
+                {{- if $c.restart }}
+                - --restart={{ $c.restart }}
+                {{- end }}
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: traefik-data
+                  mountPath: /data
+                  readOnly: true
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+                # Where the key is briefly written to check it: memory, never disk.
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: traefik-data
+              persistentVolumeClaim:
+                claimName: traefik
+                readOnly: true
+            - name: script
+              configMap:
+                name: {{ $c.name }}-script
+            - name: tmp
+              emptyDir:
+                medium: Memory
+                sizeLimit: 8Mi

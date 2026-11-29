@@ -42,6 +42,17 @@ jobs:
       # Tout Secret généré (scripts/lib/cluster-secrets.py) doit être dans la sauvegarde.
       - run: python3 scripts/lib/cluster-secrets.py check-backup
 
+  tests:
+    # Logique de sécurité qui tourne sans surveillance : testée avec de vrais
+    # certificats (openssl, présent sur le runner).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/test_cert_sync.py
+
   renovate:
     # Les templates Helm de gitops/apps/ sont suivis par regex (renovate.json) :
     # refuse toute version épinglée que Renovate ne verrait pas.

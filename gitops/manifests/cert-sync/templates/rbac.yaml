@@ -1,0 +1,42 @@
+{{- $c := include "cert-sync.consumer" . | fromJson }}
+# Cross-namespace by design: the certificate only exists in Traefik's own
+# acme.json (kube-system, see cronjob.yaml), but the Secret it becomes lives in
+# the consumer's namespace. Scoped to that one Secret name (and, for a consumer
+# that has to be restarted, that one Deployment) rather than a broader grant.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $c.name }}
+  namespace: {{ $c.namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $c.secret | quote }}]
+    verbs: ["get", "update", "patch"]
+  # Only needed for the very first run, before the Secret exists yet —
+  # `create` can't be scoped by resourceNames since the object doesn't
+  # exist at authorization time.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+{{- if $c.restart }}
+  # `kubectl rollout restart` patches the pod template's annotations.
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: [{{ trimPrefix "deployment/" $c.restart | quote }}]
+    verbs: ["get", "patch"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $c.name }}
+  namespace: {{ $c.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $c.name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $c.name }}
+    namespace: kube-system

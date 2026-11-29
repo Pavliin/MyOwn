@@ -76,14 +76,15 @@ ADMIN_PASS = os.environ.get("UPTIME_KUMA_PASSWORD") or _CLUSTER_PASS
 # request takes, with a real Let's Encrypt certificate, so TLS verification
 # stays on (ignoreTls=False explicitly: edit_monitor keeps a field it isn't
 # given, and the former .local monitors had it on). Each service's own health
-# route where it has one.
+# route where it has one. expiryNotification: Kuma warns (in the shared room, at
+# the delays set in its TLS-expiry settings) before the certificate expires.
 SERVICES = [
-    dict(name="Authentik", type=MonitorType.HTTP, url=f"https://authentik.{DOMAIN}/-/health/live/", interval=60, ignoreTls=False),
-    dict(name="Vaultwarden", type=MonitorType.HTTP, url=f"https://vaultwarden.{DOMAIN}/alive", interval=60, ignoreTls=False),
-    dict(name="Nextcloud", type=MonitorType.HTTP, url=f"https://nextcloud.{DOMAIN}/status.php", interval=60, ignoreTls=False),
-    dict(name="Immich", type=MonitorType.HTTP, url=f"https://immich.{DOMAIN}/api/server/ping", interval=60, ignoreTls=False),
-    dict(name="Tuwunel", type=MonitorType.HTTP, url=f"https://tuwunel.{DOMAIN}/_matrix/client/versions", interval=60, ignoreTls=False),
-    dict(name="LiveKit", type=MonitorType.HTTP, url=f"https://livekit.{DOMAIN}/", interval=60, ignoreTls=False),
+    dict(name="Authentik", type=MonitorType.HTTP, url=f"https://authentik.{DOMAIN}/-/health/live/", interval=60, ignoreTls=False, expiryNotification=True),
+    dict(name="Vaultwarden", type=MonitorType.HTTP, url=f"https://vaultwarden.{DOMAIN}/alive", interval=60, ignoreTls=False, expiryNotification=True),
+    dict(name="Nextcloud", type=MonitorType.HTTP, url=f"https://nextcloud.{DOMAIN}/status.php", interval=60, ignoreTls=False, expiryNotification=True),
+    dict(name="Immich", type=MonitorType.HTTP, url=f"https://immich.{DOMAIN}/api/server/ping", interval=60, ignoreTls=False, expiryNotification=True),
+    dict(name="Tuwunel", type=MonitorType.HTTP, url=f"https://tuwunel.{DOMAIN}/_matrix/client/versions", interval=60, ignoreTls=False, expiryNotification=True),
+    dict(name="LiveKit", type=MonitorType.HTTP, url=f"https://livekit.{DOMAIN}/", interval=60, ignoreTls=False, expiryNotification=True),
 ]
 
 STATUS_PAGE_SLUG = "etat-du-systeme"

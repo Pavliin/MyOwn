@@ -9,14 +9,15 @@ spec:
   sources:
     - repoURL: {{ .Values.repoURL }}
       targetRevision: {{ .Values.revision }}
-      path: gitops/manifests/livekit-turn-cert-sync
+      path: gitops/manifests/cert-sync
       helm:
         valuesObject:
           domain: {{ include "myown.domain" . }}
+          consumer: livekit
   destination:
     server: https://kubernetes.default.svc
     # Nominal only — every resource in this Application sets its own
-    # explicit namespace (kube-system or livekit), see kustomization.yaml.
+    # explicit namespace (kube-system or livekit), see the chart (gitops/manifests/cert-sync).
     namespace: kube-system
   syncPolicy:
     automated:
