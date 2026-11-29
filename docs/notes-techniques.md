@@ -355,6 +355,8 @@ Trois réglages de l'époque dev-cluster restaient dans `gitops/manifests/lk-jwt
 
 Hors de `master` : la feuille de route n'a plus de phase d'IA locale (« Sujets de fond » dans `roadmap.md`). Le déploiement d'Ollama, le comparatif Qwen3 8B / Mistral 7B / Llama 3.1 8B, le pipeline mail → agenda/tâches (`phase5/`) et leurs bugs réels, bug par bug, restent dans le journal technique de la branche `annexe/ia-locale`, avec le code. Résumé, mesures et façon de reprendre : [`vision-long-terme.md`](vision-long-terme.md), section « Sujet de fond — IA locale ». Les mentions d'Ollama ou de la Phase 5 dans les sections datées de ce journal sont de l'historique.
 
+**Installation qui avait déployé Ollama** : le retrait ne supprime rien tout seul (`root` est en synchronisation manuelle et ne purge pas, l'`Application` `ollama` n'a pas de finalizer). Pour libérer le disque (le modèle fait environ 5 Go, sur un volume de 20 Gio) : `kubectl delete application ollama -n argocd`, puis `kubectl delete namespace ollama`.
+
 ## Jellyfin (bibliothèque films/musique)
 
 Ajouté hors périmètre initial du MVP — demandé directement par l'utilisateur après une discussion sur le meilleur moyen de partager des films/musiques achetés avec une famille dispersée sur plus de 800 km, un besoin que ni Nextcloud (stockage brut, pas de confort de lecture) ni Immich (pensé pellicule/photos, pas bibliothèque de films) ne couvrent. Déployé via le chart officiel `jellyfin/jellyfin-helm` (dépôt GitHub sous l'org `jellyfin`, vérifié activement maintenu avant de le retenir — dernier push et PR mergées le 2026-08-08, pas d'archive) plutôt qu'une des nombreuses alternatives communautaires trouvées en recherche (wrenix, TrueCharts, etc.).
