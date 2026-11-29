@@ -20,7 +20,6 @@ Le projet n'est pas une réécriture des briques critiques (mot de passe, mail, 
 
 - Identité unique (SSO) devant tous les services
 - Automatisations inter-services (ex : notification unifiée, tri intelligent)
-- IA locale (Ollama) pour des fonctions qui justifient du code maison : tri/résumé de mails, à terme d'autres automatisations
 - Dashboard familial simple (état des services, accès rapides)
 
 ## 4. Vue d'ensemble
@@ -47,8 +46,6 @@ Le projet n'est pas une réécriture des briques critiques (mot de passe, mail, 
                 │                                          │
               Mailu                                     LiveKit
            (stockage mail)                          (appels vidéo groupe)
-                │
-        Ollama (tri/résumé mail, local)
 
         Monitoring : Prometheus + Grafana + Uptime Kuma
         Sauvegarde : Restic (chiffré) ──────────► nœud ami (offsite, WireGuard)
@@ -84,16 +81,16 @@ Remplace Google Photos. ML local embarqué (reconnaissance faciale, recherche s�
 
 Le composant le plus risqué techniquement (cf. §7). **Mailu** (Postfix/Dovecot/Rspamd/Roundcube, + Radicale CalDAV/CardDAV optionnel — désactivé ici, Nextcloud couvre déjà ce besoin) retenu après comparaison directe avec Mailcow : recherche de faisabilité Kubernetes menée le 2026-08-23 (`notes-techniques.md`) a confirmé Mailcow structurellement incompatible avec k3s (composant `privileged: true` + `network_mode: host` manipulant iptables, pilotage direct du socket Docker, aucun Helm chart, refus explicite des mainteneurs — issue #189/#7200), alors que Mailu dispose d'un chart Helm maintenu par l'organisation elle-même (`github.com/Mailu/helm-charts`, actif) et d'une stack sans composant privilégié ni accès au socket Docker — s'intègre directement au patron ArgoCD/k3s déjà en place pour tout le reste du projet, sans décision d'hébergement hors-cluster à trancher. Comparatif fonctionnel réel (aliases, filtres Sieve, tags, intégration carnet d'adresses Nextcloud) : parité sur alias/catch-all et filtres Sieve (UI par défaut des deux côtés) ; SOGo (Mailcow) a des tags multi-étiquettes natifs que Roundcube (Mailu) n'a pas nativement ; Mailu peut en contrepartie connecter le plugin `rcmcarddav` de Roundcube directement aux contacts Nextcloud pour l'autocomplétion, ce que SOGo ne sait pas faire (LDAP/SQL uniquement) — détail complet dans `notes-techniques.md`. Stockage réel à domicile dans les deux cas. Un VPS à bonne réputation IP (Hetzner/OVH/Scaleway, ~5€/mois) sert de façade SMTP entrée/sortie et relaie vers le domicile — seule dépense récurrente acceptée du projet.
 
-### 5.7 IA locale — Ollama
+### 5.7 IA locale — sujet de fond, hors de la pile actuelle
 
-Modèle local **Qwen3 8B**, retenu après un comparatif réel contre Mistral 7B et Llama 3.1 8B sur le tri/résumé multilingue (français/anglais/russe) et l'extraction structurée d'événements/échéances — net devant sur ce dernier point (le vrai besoin pour la création d'événements/tâches Calendrier/Tasks Nextcloud), chiffrage complet dans `notes-techniques.md`. Origine chinoise (Alibaba Cloud) acceptée en connaissance de cause malgré une préférence de départ pour une solution française, l'écart mesuré étant net. Aucune donnée ne sort du réseau local. Assistant en tâche de fond, pas de chat — principe appliqué à toute action qui modifie une donnée : l'IA propose, l'utilisateur valide (canal : bot Tuwunel), jamais d'écriture automatique silencieuse. Extension possible à d'autres automatisations une fois le socle stable.
+Plus dans la pile depuis le 2026-11-29 : un travail de fond, pas un besoin d'aujourd'hui. Ce qui avait été décidé (modèle **Qwen3 8B**, retenu après un comparatif réel ; assistant en tâche de fond où l'IA propose et la personne valide ; aucune donnée hors du réseau local) et tout le code déjà écrit vivent sur la branche `annexe/ia-locale`. État, mesures et façon de reprendre : [`vision-long-terme.md`](vision-long-terme.md), section « Sujet de fond — IA locale ».
 
 ## 6. Infrastructure & orchestration
 
 - **k3s mono-nœud** sur le mini PC en phase 1 (base sqlite embarquée), avec bascule vers etcd embarqué prévue pour une topologie multi-nœuds ultérieure — pas de réécriture nécessaire, changement de topologie uniquement.
 - **Développement** sur poste personnel via k3d/kind, miroir de la prod.
 - **GitOps via ArgoCD** : déploiement piloté par ce dépôt Git, cohérent avec la pratique professionnelle de l'auteur. **ArgoCD n'est pas l'orchestrateur** — k3s l'est, et continue de faire tourner tous les services indépendamment d'ArgoCD ; ArgoCD ne fait que réconcilier l'état du cluster avec git, rien ne dépend de lui à l'exécution. Chaque déploiement MyOwn a sa propre instance ArgoCD, locale à son propre cluster — aucun mécanisme central ne peut ni ne doit déclencher une synchronisation sur l'installation de quelqu'un d'autre (cohérent avec le principe déjà posé dans `vision-long-terme.md` : chaque installation reste souveraine, pas d'opérateur central unique). Les 13 `Application` enfants restent en synchronisation automatique (`selfHeal: true`) — un `git push` sur `master` se propage au cluster de dev en quelques minutes. **Décidé mais pas encore implémenté** : à terme, distinction entre services sensibles (basculeraient en synchronisation manuelle, déclenchée par l'admin de l'installation concernée, précédée d'une annonce — cf. ci-dessous) et services d'infrastructure invisibles pour la famille (peuvent rester automatiques sans risque) :
-  - **Sensibles** (impact direct sur l'usage familial) : Authentik (SSO, point d'entrée unique — une régression y bloque l'accès à tout le reste), Vaultwarden, Nextcloud, Immich, Tuwunel, LiveKit, Mailu, Jellyfin, Ollama (une fois la Phase 5 réelle).
+  - **Sensibles** (impact direct sur l'usage familial) : Authentik (SSO, point d'entrée unique — une régression y bloque l'accès à tout le reste), Vaultwarden, Nextcloud, Immich, Tuwunel, LiveKit, Mailu, Jellyfin.
   - **Sûrs, restent automatiques** : `monitoring` (Prometheus/Grafana, admin uniquement), `uptime-kuma`, `dyndns`, `livekit-turn-cert-sync`, `mailu-cert-sync` (outils de supervision/infra, invisibles pour la famille).
   - Ampleur exacte du passage en manuel (tout ou partiellement) non tranchée — à décider au moment de l'implémentation, une fois un usage familial réel en place.
   - **`root` (l'app-of-apps) fait exception, et reste volontairement en synchronisation manuelle dès aujourd'hui** — pas seulement pour les installations en usage familial réel. Ancienne raison documentée ici ("doit rester automatique pour continuer à découvrir les nouvelles `Application`") invalidée par la pratique réelle : `root` est aussi ce qui répercute un `git push` sur `master` vers le `spec` de chaque `Application` enfant (sources, `targetRevision`) — s'il resynchronisait tout seul, il écraserait silencieusement tout test réalisé en direct sur un enfant avant que le correctif ne soit committé (heurté pour de vrai au moins deux fois, 2026-08-15 et 2026-08-22, voir `notes-techniques.md`). Sur une installation qui suit un tag de release épinglé (mini PC), un `argocd app sync root` explicite fait de toute façon déjà partie du cycle de release à chaque fois (`scripts/pin-release.sh`) — la découverte automatique de nouvelles `Application` n'a en pratique jamais été utile sans cette étape manuelle.
@@ -131,7 +128,7 @@ Un domicile résidentiel français est structurellement inadapté à l'envoi de 
 
 - **Déploiement initial** (roadmap Phase 4, bascule infra réelle) : un mini PC (32-64 Go RAM, NVMe), single-node k3s. Budget : achat correct one-shot, coûts récurrents proches de zéro (hors VPS mail).
 - **Cible à terme** : plusieurs profils de dimensionnement matériel selon le nombre d'utilisateurs (ex. 1-6 / 7-15 / 15+), à définir une fois le profil de charge réel observé en production réelle.
-- **Décision détaillée (2026-08-13)** : achat en deux étapes plutôt qu'un seul — une machine minimale d'occasion pour boucler la Phase 4 sans attendre, puis la cible long terme une fois Phase 5/6 réelles (raisonnement complet, chiffrage, pistes d'achat concrètes : voir [`materiel.md`](materiel.md)).
+- **Décision détaillée (2026-08-13)** : achat en deux étapes plutôt qu'un seul — une machine minimale d'occasion pour boucler la Phase 4 sans attendre, puis la cible long terme une fois la Phase 6 réelle (raisonnement complet, chiffrage, pistes d'achat concrètes : voir [`materiel.md`](materiel.md)).
 
 ## 11. Limites connues et risques assumés
 

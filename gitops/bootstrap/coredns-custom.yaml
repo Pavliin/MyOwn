@@ -36,4 +36,3 @@ data:
     rewrite name exact uptime.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
     rewrite name exact argocd.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
     rewrite name exact grafana.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local
-    rewrite name exact ollama.__DOMAIN__ traefik-internal.kube-system.svc.cluster.local

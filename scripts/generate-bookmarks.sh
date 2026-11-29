@@ -5,9 +5,9 @@
 # HTML file that would silently drift from docs/manuel-utilisateur.md.
 #
 # Deliberately limited to the family-facing services (same list as
-# docs/manuel-utilisateur.md) — admin-only services (ArgoCD, Grafana,
-# Ollama) are never included, matching the project's own no-admin-tools-
-# in-front-of-the-family principle.
+# docs/manuel-utilisateur.md) — admin-only services (ArgoCD, Grafana) are
+# never included, matching the project's own no-admin-tools-in-front-of-the-
+# family principle.
 #
 # Usage:
 #   scripts/generate-bookmarks.sh DOMAIN [OUTPUT_FILE]
