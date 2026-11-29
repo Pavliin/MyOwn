@@ -1,0 +1,8 @@
+apiVersion: v2
+name: cert-sync
+description: >-
+  Publie le certificat Let's Encrypt que Traefik détient dans le Secret d'un
+  service qui en veut un fichier (Mailu, LiveKit). Le domaine et le service
+  desservi sont injectés par l'Application parente (gitops/apps).
+type: application
+version: 1.0.0

@@ -1,0 +1,29 @@
+# Fournis par l'Application parente (gitops/apps).
+domain: ""
+consumer: ""
+
+# Un service desservi par entrée. Les noms (CronJob, ServiceAccount, Role) sont
+# ceux des anciens charts mailu-cert-sync et livekit-turn-cert-sync : ArgoCD met
+# donc à jour les ressources en place, il n'en recrée pas.
+#   hostLabel  nom que le certificat doit couvrir : <hostLabel>.<domaine>
+#   probe      HOST:PORT d'un point TLS qui doit servir le certificat publié
+#              (vide : pas de contrôle)
+#   restart    KIND/NAME à redémarrer quand le certificat change, pour un
+#              service qui ne le lit qu'au démarrage (vide : il le recharge seul)
+consumers:
+  mailu:
+    name: mailu-cert-sync
+    schedule: "10 5 * * *"
+    namespace: mailu
+    secret: mailu-certificates
+    hostLabel: mailu
+    probe: mailu-front.mailu.svc.cluster.local:993
+    restart: ""
+  livekit:
+    name: livekit-turn-cert-sync
+    schedule: "5 5 * * *"
+    namespace: livekit
+    secret: livekit-turn-tls
+    hostLabel: livekit
+    probe: ""
+    restart: deployment/livekit-sfu
