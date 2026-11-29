@@ -45,12 +45,13 @@ Usage:
 
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 import requests
 
 import cluster_target as cluster
+from date_evidence import verify_dates
 
 LOCAL_TZ = ZoneInfo("Europe/Paris")
 
@@ -74,8 +75,9 @@ RESPONSE_SCHEMA = {
                     "enum": ["rdv", "action"],
                     "description": "rdv = rendez-vous/réservation avec une vraie durée (repas, visite, consultation...); action = geste ponctuel et rapide (retrait, dépôt, appel...). Sert de durée par défaut quand end_local est inconnu.",
                 },
+                "evidence": {"type": ["string", "null"], "description": "Citation EXACTE du mail (copiée mot pour mot) qui donne la date et l'heure, ou null"},
             },
-            "required": ["title", "start_local", "duration_kind"],
+            "required": ["title", "start_local", "duration_kind", "evidence"],
         },
         "has_reminder": {"type": "boolean"},
         "reminder": {
@@ -83,8 +85,9 @@ RESPONSE_SCHEMA = {
             "properties": {
                 "title": {"type": "string"},
                 "due_local": {"type": ["string", "null"], "description": "YYYY-MM-DDTHH:MM:SS, heure locale France, ou null si pas de date limite"},
+                "evidence": {"type": ["string", "null"], "description": "Citation EXACTE du mail (copiée mot pour mot) qui donne la date limite, ou null s'il n'y en a pas"},
             },
-            "required": ["title"],
+            "required": ["title", "evidence"],
         },
         "important": {"type": "boolean"},
         "important_reason": {"type": ["string", "null"]},
@@ -118,6 +121,10 @@ duration_kind obligatoire : "rdv" pour un rendez-vous/réservation avec une vrai
 "action" pour un geste ponctuel et rapide (retrait, dépôt, appel) — sert à choisir une durée par défaut si end_local est inconnu.
 - has_reminder / reminder : une tâche à faire sans horaire fixe (ex: colis à récupérer, réponse attendue) ? \
 title obligatoire dès que has_reminder est vrai. due_local optionnel si pas de date limite, même format, même consigne (heure locale, pas d'UTC).
+- evidence (dans event et dans reminder) : la citation EXACTE, copiée-collée mot pour mot depuis le mail, du passage \
+qui donne la date (et l'heure si le mail en donne une), par exemple « RETRAIT JUSQU'AU 05/10 » ou « réservation du 18/09/2026 à 12h15 ». \
+Une seule ligne courte. Si le mail ne contient aucune date pour cet élément, evidence vaut null et due_local aussi : \
+n'invente JAMAIS une date ni une heure, et n'utilise pas la date d'envoi du mail comme échéance.
 - important / important_reason : ce mail mérite-t-il une notification immédiate ?
 - suggested_classification : catégorie suggérée pour classer ce mail (newsletter, administratif, personnel, pro, ...).
 """
@@ -195,8 +202,12 @@ def _reject_past_events(extracted: dict) -> dict:
     return extracted
 
 
-def extract_from_email(sender: str, subject: str, body: str, current_date: str | None = None) -> dict:
+def extract_from_email(sender: str, subject: str, body: str, current_date: str | None = None, mail_date: date | None = None) -> dict:
+    """`mail_date`: the day the mail was sent. Missing years are resolved
+    against it (a December mail saying "15 janvier" means next month), not
+    against today. Defaults to today when the caller doesn't know it."""
     current_date = current_date or datetime.now(timezone.utc).strftime("%A %d %B %Y")
+    mail_date = mail_date or datetime.now(LOCAL_TZ).date()
     prompt = PROMPT_TEMPLATE.format(current_date=current_date, sender=sender, subject=subject, body=body)
 
     with cluster.port_forward(OLLAMA_NAMESPACE, OLLAMA_SERVICE, 11434, OLLAMA_LOCAL_PORT) as base:
@@ -208,6 +219,8 @@ def extract_from_email(sender: str, subject: str, body: str, current_date: str |
                 "format": RESPONSE_SCHEMA,
                 "think": False,
                 "stream": False,
+                # Same mail, same answer: the quality measurement compares runs.
+                "options": {"temperature": 0, "seed": 1},
             },
             # Real timeout hit live: the server's Ollama runs CPU-only
             # (~3.4 tokens/s, confirmed in its own logs) — 120s was too
@@ -223,7 +236,7 @@ def extract_from_email(sender: str, subject: str, body: str, current_date: str |
         parsed = json.loads(raw_response)
     except json.JSONDecodeError as e:
         raise RuntimeError(f"Model didn't return valid JSON despite format schema: {raw_response!r}") from e
-    return _reject_past_events(_add_utc_fields(_normalize(parsed)))
+    return _reject_past_events(_add_utc_fields(verify_dates(_normalize(parsed), body, mail_date)))
 
 
 def main() -> None:
