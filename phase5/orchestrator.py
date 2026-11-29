@@ -56,6 +56,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from caldav_writer import CALENDAR_DISPLAY_NAME, TASK_LIST_DISPLAY_NAME, write_event, write_task
+from date_evidence import parse_mail_date
 from extraction import extract_from_email
 from imap_connector import fetch_message_text, list_recent_messages
 from matrix_dm import end_poll, get_or_create_dm, get_poll_vote, get_replies_after, send_poll, send_proposal
@@ -112,13 +113,16 @@ def _caldav_uid(mailbox: str, mail_uid: str, kind: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"phase5:{mailbox}:{mail_uid}:{kind}"))
 
 
-def _human_local(local_iso: str | None) -> str | None:
+def _human_local(local_iso: str | None, date_only: bool = False) -> str | None:
     """'2026-09-18T12:15:00' -> '18/09/2026 à 12h15' — for display only,
     never for the actual CalDAV write (that uses the UTC conversion in
-    extraction.py's to_utc_z())."""
+    extraction.py's to_utc_z()). `date_only` drops the hour: a deadline
+    the mail gave as a day alone carries a 23:59 placeholder that must not
+    be shown as if the mail had said it."""
     if not local_iso:
         return None
-    return datetime.strptime(local_iso, "%Y-%m-%dT%H:%M:%S").strftime("%d/%m/%Y à %Hh%M")
+    moment = datetime.strptime(local_iso, "%Y-%m-%dT%H:%M:%S")
+    return moment.strftime("%d/%m/%Y") if date_only else moment.strftime("%d/%m/%Y à %Hh%M")
 
 
 def _reason_suffix(extracted: dict) -> str:
@@ -146,7 +150,7 @@ def _format_proposal(message: dict, extracted: dict, task_list_display_name: str
         asks_for.append(f"un événement dans l'agenda « {CALENDAR_DISPLAY_NAME} »")
     if extracted.get("has_reminder") and extracted.get("reminder"):
         rem = extracted["reminder"]
-        due = _human_local(rem.get("due_local"))
+        due = _human_local(rem.get("due_local"), date_only=bool(rem.get("due_date_only")))
         due_str = f" (échéance {due})" if due else ""
         lines.append(f"✅ Tâche suggérée : {rem.get('title')}{due_str}")
         target = f" dans la liste « {task_list_display_name} »" if task_list_display_name else ""
@@ -398,7 +402,9 @@ class _Session:
                 info("Analysis budget for this tick is spent; the remaining mail waits for the next tick.")
                 break
             body = fetch_message_text(self.mailbox, self.imap_password, m["uid"])
-            result = extract_from_email(m["from"], m["subject"], body)
+            # The mail's own sending day, not today: a mail sent in December
+            # saying "15 janvier" means next month, whenever it gets processed.
+            result = extract_from_email(m["from"], m["subject"], body, mail_date=parse_mail_date(m.get("date")))
             needs_write = bool(result.get("has_event") or result.get("has_reminder"))
 
             if not (needs_write or result.get("important")):

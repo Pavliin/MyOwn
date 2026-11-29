@@ -14,7 +14,7 @@ Run:  cd phase5 && python3 -m unittest -v test_orchestrator
 import copy
 import unittest
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest import mock
 
 import orchestrator as orch
@@ -149,6 +149,7 @@ class OrchestratorTests(unittest.TestCase):
         self.mailbox_messages: list[dict] = []     # newest first, like IMAP listing
         self.extractions: dict[str, dict] = {}
         self.extract_calls: list[str] = []
+        self.extract_kwargs: list[dict] = []
         self.event_writes: list[dict] = []
         self.task_writes: list[dict] = []
         self._patchers: list = []
@@ -159,8 +160,9 @@ class OrchestratorTests(unittest.TestCase):
         def fake_nc():
             yield "http://nc"
 
-        def fake_extract(frm, subj, body):
+        def fake_extract(frm, subj, body, **kwargs):
             self.extract_calls.append(subj)
+            self.extract_kwargs.append(kwargs)
             return copy.deepcopy(self.extractions[subj])
 
         patches = {
@@ -583,6 +585,40 @@ class OrchestratorTests(unittest.TestCase):
         self.tick()
         self.assertEqual(self.room.events, [])
         self.assertEqual(self.extract_calls, [])
+
+
+    # --- dates: the sending day is passed on, a day-only deadline is shown as a day ---
+
+    def test_the_sending_day_is_taken_from_the_date_header(self):
+        self.add_mail(5, "Résa", event_result())
+        self.tick()
+        self.assertEqual(self.extract_kwargs[0]["mail_date"], date(2026, 9, 24))
+
+    def test_a_missing_or_unreadable_date_header_gives_no_sending_day(self):
+        for uid, header in ((5, None), (6, "pas une date")):
+            self.add_mail(uid, f"Résa {uid}", event_result())
+            self.mailbox_messages[0]["date"] = header
+        self.tick()
+        self.assertEqual([k["mail_date"] for k in self.extract_kwargs], [None, None])
+
+
+class ProposalWording(unittest.TestCase):
+    MAIL = {"uid": "7", "from": "colis@example.com", "subject": "Votre colis", "date": "Tue, 15 Dec 2099 10:00:00 +0100"}
+
+    def details(self, reminder):
+        text, _question = orch._format_proposal(self.MAIL, {"has_reminder": True, "reminder": {"title": "Récupérer le colis", **reminder}}, "Tâches")
+        return text
+
+    def test_a_day_only_deadline_is_shown_without_the_placeholder_hour(self):
+        text = self.details({"due_local": "2099-10-05T23:59:59", "due_date_only": True})
+        self.assertIn("échéance 05/10/2099)", text)
+        self.assertNotIn("23h59", text)
+
+    def test_a_deadline_with_a_real_hour_keeps_it(self):
+        self.assertIn("échéance 05/10/2099 à 14h30", self.details({"due_local": "2099-10-05T14:30:00", "due_date_only": False}))
+
+    def test_a_task_without_a_deadline_says_nothing_about_one(self):
+        self.assertNotIn("échéance", self.details({"due_local": None}))
 
 
 if __name__ == "__main__":
