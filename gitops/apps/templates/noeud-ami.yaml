@@ -1,0 +1,27 @@
+{{- if .Values.noeudAmi.url }}
+# Copie hors machine des dépôts Restic vers le nœud ami (gitops/manifests/noeud-ami).
+# Infrastructure, jamais dans la liste des services : rendue dès que
+# scripts/noeud-ami.sh brancher a posé noeudAmi.url dans les valeurs de root.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: noeud-ami
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.revision }}
+    path: gitops/manifests/noeud-ami
+    helm:
+      valuesObject:
+        url: {{ .Values.noeudAmi.url | quote }}
+        apps: {{ toJson .Values.apps }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: myown-backup
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+{{- end }}

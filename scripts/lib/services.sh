@@ -104,6 +104,10 @@ MYOWN_DOMAIN_APPS=(dyndns)
 # des services (jamais proposées dans la liste).
 MYOWN_INFRA_APPS=(aide argocd-access secrets-backup)
 
+# Applications rendues selon leur propre valeur de root, jamais selon la liste
+# `apps` : posées par un script dédié, après l'installation.
+MYOWN_VALUE_APPS=(noeud-ami)  # scripts/noeud-ami.sh brancher (noeudAmi.url)
+
 svc_is_core() {
   local s
   for s in "${MYOWN_CORE_SERVICES[@]}"; do [ "$s" = "$1" ] && return 0; done
@@ -121,7 +125,7 @@ svc_check_catalog() {
     for s in "${MYOWN_SERVICES_ORDER[@]}"; do
       for a in ${SVC_APPS[$s]}; do [ "$a" = "$app" ] && known=1; done
     done
-    for a in "${MYOWN_DOMAIN_APPS[@]}" "${MYOWN_INFRA_APPS[@]}"; do [ "$a" = "$app" ] && known=1; done
+    for a in "${MYOWN_DOMAIN_APPS[@]}" "${MYOWN_INFRA_APPS[@]}" "${MYOWN_VALUE_APPS[@]}"; do [ "$a" = "$app" ] && known=1; done
     if [ "$known" = 0 ]; then
       echo "ERREUR : gitops/apps/templates/$app.yaml n'est rattaché à aucun service dans scripts/lib/services.sh" >&2
       return 1

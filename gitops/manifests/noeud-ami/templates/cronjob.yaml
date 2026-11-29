@@ -1,0 +1,90 @@
+# Copie hors machine (« nœud ami ») de chaque dépôt Restic local.
+#
+# `restic copy` n'envoie que les snapshots absents du nœud ami, déjà chiffrés :
+# l'ami ne voit jamais rien en clair. Le rest-server de l'ami est en mode
+# append-only : cette installation peut ajouter des snapshots, jamais en
+# effacer ni en modifier — un serveur compromis ne peut pas détruire la copie.
+# Contrepartie : les anciens snapshots s'accumulent là-bas (pas de `forget`).
+#
+# Le sous-dépôt est créé au premier passage avec les paramètres de découpage
+# du dépôt local (--copy-chunker-params), sans quoi rien ne se dédupliquerait
+# entre les deux, et le même mot de passe. Un échec (nœud ami éteint, tunnel
+# coupé) laisse un Job en échec, visible par `scripts/noeud-ami.sh etat`, et
+# ne touche pas à la sauvegarde locale.
+{{- if not .Values.url }}
+{{- fail "la valeur `url` (dépôt du nœud ami) est obligatoire" }}
+{{- end }}
+{{- range $name, $s := .Values.services }}
+{{- if has $name $.Values.apps }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-noeud-ami
+  namespace: {{ $s.namespace }}
+  labels:
+    myown/noeud-ami: {{ $name }}
+spec:
+  schedule: {{ $s.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        myown/noeud-ami: {{ $name }}
+    spec:
+      # Pas de nouvelles tentatives en boucle contre un nœud ami éteint :
+      # la copie suivante rattrape tout ce qui manque.
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            myown/noeud-ami: {{ $name }}
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: copie
+              image: restic/restic:0.20.0
+              env:
+                - name: RESTIC_REPOSITORY
+                  value: {{ printf "%s/%s/" (trimSuffix "/" $.Values.url) $name | quote }}
+                - name: RESTIC_FROM_REPOSITORY
+                  value: /repo
+                - name: RESTIC_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $s.secret }}
+                      key: RESTIC_PASSWORD
+                - name: RESTIC_FROM_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $s.secret }}
+                      key: RESTIC_PASSWORD
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  if [ ! -f /repo/config ]; then
+                    echo "Dépôt local pas encore créé (aucune sauvegarde locale) : rien à copier."
+                    exit 0
+                  fi
+                  if ! restic cat config >/dev/null 2>&1; then
+                    echo "Premier passage : création du dépôt sur le nœud ami."
+                    restic init --copy-chunker-params
+                  fi
+                  # Une sauvegarde locale (forget --prune) peut tenir le verrou exclusif.
+                  restic copy --retry-lock 1h
+                  restic check --retry-lock 1h
+                  restic snapshots --compact
+              volumeMounts:
+                # Lecture-écriture : restic pose un verrou dans le dépôt source.
+                - name: repo
+                  mountPath: /repo
+          volumes:
+            - name: repo
+              persistentVolumeClaim:
+                claimName: {{ $s.pvc }}
+{{- end }}
+{{- end }}

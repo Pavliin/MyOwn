@@ -1,0 +1,54 @@
+# Dépôt du nœud ami, posé par scripts/noeud-ami.sh brancher dans les valeurs de
+# root (noeudAmi.url) : un rest-server Restic en mode append-only, joint par le
+# tunnel WireGuard wg-ami. Chaque service y a son sous-dépôt <url>/<nom>.
+url: ""
+
+# Applications installées (valeur `apps` de root) : seuls leurs dépôts sont copiés.
+apps: []
+
+# Dépôts Restic locaux à copier. Clé : nom de l'Application (et du sous-dépôt
+# sur le nœud ami). Chaque dépôt s'ouvre avec la clé RESTIC_PASSWORD de son
+# Secret ; la copie garde le même mot de passe, donc une reprise n'a besoin
+# que de la sauvegarde des secrets. Horaires : après toutes les sauvegardes
+# locales (02:30 → 04:30), les petits dépôts d'abord.
+services:
+  secrets-backup:
+    namespace: myown-backup
+    secret: secrets-backup
+    pvc: secrets-restic-repo
+    schedule: "0 5 * * *"
+  vaultwarden:
+    namespace: vaultwarden
+    secret: vaultwarden-secrets
+    pvc: vaultwarden-restic-repo
+    schedule: "5 5 * * *"
+  tuwunel:
+    namespace: tuwunel
+    secret: tuwunel-secrets
+    pvc: tuwunel-restic-repo
+    schedule: "10 5 * * *"
+  authentik:
+    namespace: authentik
+    secret: authentik-secrets
+    pvc: authentik-restic-repo
+    schedule: "15 5 * * *"
+  mailu:
+    namespace: mailu
+    secret: mailu-secrets
+    pvc: mailu-restic-repo
+    schedule: "20 5 * * *"
+  jellyfin:
+    namespace: jellyfin
+    secret: jellyfin-secrets
+    pvc: jellyfin-restic-repo
+    schedule: "30 5 * * *"
+  immich:
+    namespace: immich
+    secret: immich-secrets
+    pvc: immich-restic-repo
+    schedule: "45 5 * * *"
+  nextcloud:
+    namespace: nextcloud
+    secret: nextcloud-secrets
+    pvc: nextcloud-restic-repo
+    schedule: "0 6 * * *"
