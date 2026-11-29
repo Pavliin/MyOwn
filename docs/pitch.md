@@ -22,7 +22,7 @@ La plupart des projets d'auto-hébergement personnel s'essoufflent sur l'exploit
 
 **On assemble des briques open source matures**, pas de réécriture des composants critiques (mot de passe, mail, stockage) : le risque sécurité/fiabilité d'une réimplémentation maison dépasse largement le gain de cohérence UX qu'on pourrait y gagner.
 
-**Le développement custom se concentre sur l'intégration** : identité unique (SSO) devant tous les services, automatisations, IA locale (Ollama) pour des usages qui le justifient (tri de mail, à terme d'autres automatisations) — sans qu'aucune donnée ne sorte du réseau local.
+**Le développement custom se concentre sur l'intégration** : identité unique (SSO) devant tous les services, automatisations entre services — sans qu'aucune donnée ne sorte du réseau local.
 
 | Brique | Solution retenue |
 |---|---|
@@ -32,7 +32,6 @@ La plupart des projets d'auto-hébergement personnel s'essoufflent sur l'exploit
 | Photos / vidéos | Immich |
 | Messagerie (groupes, appels vidéo, fédération) | Tuwunel + Element X + LiveKit |
 | Mail | Mailu + façade VPS dédiée |
-| IA locale | Ollama |
 | Orchestration | k3s + ArgoCD (GitOps) + Traefik |
 | Monitoring | Prometheus + Grafana + Uptime Kuma |
 | Sauvegarde | Restic, chiffré, offsite chez un participant du projet |
@@ -52,8 +51,7 @@ MVP démontrable visé à 3-6 mois (mots de passe + fichiers/photos + messagerie
 3. **Fichiers & photos** (Nextcloud + Immich)
 4. **Messagerie** (Tuwunel + Element X + LiveKit) — *point de démo MVP*
 5. **Bascule infra réelle & Mail** (mini PC + domaine, façade VPS + Mailu)
-6. **IA locale** (Ollama)
-7. **Montée en échelle** — profils de dimensionnement matériel, multi-nœuds, ouverture à d'autres serveurs fédérés
+6. **Montée en échelle** — profils de dimensionnement matériel, multi-nœuds, ouverture à d'autres serveurs fédérés
 
 Détail phase par phase avec critères de sortie : [`roadmap.md`](roadmap.md).
 

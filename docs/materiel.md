@@ -1,5 +1,7 @@
 # Matériel — dimensionnement et choix
 
+> **Note (2026-11-29)** : l'IA locale (Ollama) n'est plus sur la feuille de route (sujet de fond, cf. [`vision-long-terme.md`](vision-long-terme.md)). Les passages ci-dessous qui la citent comme critère de dimensionnement (RAM, CPU, GPU) restent le raisonnement d'origine de l'achat ; ils ne sont plus un besoin d'aujourd'hui.
+
 Trace de la réflexion et des décisions prises pour le matériel de la Phase 4 (bascule vers l'infra réelle) et la cible long terme. Complète `architecture.md` §10 (qui reste volontairement synthétique) avec le détail du raisonnement, les chiffres mesurés et les pistes d'achat concrètes — pour ne pas avoir à refaire cette recherche plus tard.
 
 ## Approche retenue : deux étapes, pas un seul achat

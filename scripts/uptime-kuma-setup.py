@@ -174,8 +174,8 @@ def main():
         if notif_name in existing_notifs:
             print(f"Notification already exists: {notif_name}")
         else:
-            # Shared "État du système" room, strictly separate from Phase 5's
-            # private per-user DMs. Uptime Kuma keeps this token: no logout.
+            # Shared "État du système" room, strictly separate from any
+            # private per-user DM. Uptime Kuma keeps this token: no logout.
             sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
             from matrix_bot import bot_session
             try:

@@ -82,12 +82,35 @@ Le positionnement exact du site/réseaux sociaux (dans l'étape 1, ou plutôt en
 
 ## Piste 4 — Assistant IA sensible à la localisation
 
-Détection de présence dans un lieu inconnu et suggestions de restaurants/lieux à visiter, dans l'esprit des autres fonctionnalités d'assistant ambiant envisagées pour Ollama (`architecture.md` §5.7) — mais structurellement différente des automatisations mail/calendrier de la Phase 5, donc gardée hors scope proche plutôt que d'y être mêlée :
+Détection de présence dans un lieu inconnu et suggestions de restaurants/lieux à visiter, dans l'esprit des autres fonctionnalités d'assistant ambiant envisagées pour l'IA locale (voir plus bas) — mais structurellement différente des automatisations mail/calendrier, donc gardée hors scope proche plutôt que d'y être mêlée :
 
-- **Casse le principe "aucune donnée ne sort du réseau local"** posé pour Ollama : une IA locale n'a aucune connaissance à jour des lieux réels sans source externe (API de lieux type OpenStreetMap Overpass, ou base géographique auto-hébergée à évaluer en volume).
+- **Casse le principe "aucune donnée ne sort du réseau local"** posé pour l'IA locale : une IA locale n'a aucune connaissance à jour des lieux réels sans source externe (API de lieux type OpenStreetMap Overpass, ou base géographique auto-hébergée à évaluer en volume).
 - **Nécessite un pipeline complet absent du projet aujourd'hui** : récupération de la position depuis le téléphone (app de tracking type OwnTracks/PhoneTrack vers un endpoint self-hosted), avec un enjeu de consentement plus sensible qu'un simple accès mail (position en continu, pas un événement ponctuel).
 
-À reprendre une fois le socle Ollama (Phase 5) stable, et seulement si l'usage réel des automatisations mail/calendrier confirme l'intérêt d'aller plus loin dans cette direction.
+À reprendre une fois l'IA locale reprise (section suivante), et seulement si l'usage réel des automatisations mail/calendrier confirme l'intérêt d'aller plus loin dans cette direction.
+
+## Sujet de fond — IA locale (ancienne Phase 5)
+
+**Sortie de la feuille de route le 2026-11-29**, par décision de l'auteur : un travail de fond, absolument pas nécessaire à MyOwn aujourd'hui, ni comme service à proposer ni pour l'usage de l'auteur. Il reprendra quand des modèles plus petits et plus performants tourneront correctement sur un processeur seul (plusieurs modèles pensés pour le CPU sortent en ce moment), ou si un besoin réel apparaît.
+
+**Où est le travail.** Sur la branche `annexe/ia-locale`, partie de `master` au commit `84c64a7` (2026-11-29). Elle contient tout : Ollama (`gitops/apps/templates/ollama.yaml`), le pipeline mail → agenda/tâches (`phase5/`), son ordonnancement (CronJob `gitops/manifests/phase5-mail`, enrôlement par personne `scripts/phase5-enroll.py`), le banc de mesure de la qualité d'extraction, et la documentation correspondante (journal technique, manuel d'administration, feuille de route d'origine). Elle n'est pas tenue à jour avec `master` en attendant.
+
+**Ce qui a été établi :**
+
+- Modèle : Qwen3 8B, retenu après un comparatif réel contre Mistral 7B et Llama 3.1 8B (tri et résumé en français, anglais, russe ; extraction structurée d'événements et d'échéances). Origine chinoise (Alibaba Cloud) acceptée en connaissance de cause, l'écart mesuré étant net. Aucune donnée ne sort du réseau local.
+- Principe : assistant en tâche de fond, pas de chat ; **l'IA propose, la personne valide**, jamais d'écriture silencieuse. Canal : message privé Matrix du bot d'alertes.
+- Pipeline validé de bout en bout sur du vrai courrier (2026-09-24) : connecteur IMAP en lecture seule, extraction, proposition, confirmation, écriture dans l'agenda et les tâches Nextcloud.
+- Qualité d'extraction, mesurée le 2026-11-29 sur 26 courriels synthétiques, une passe chacun (un ordre de grandeur, pas une preuve) : un lecteur de dates déterministe et des citations vérifiées font passer les événements faux ou inventés de 3 à 0, au prix de 3 événements manqués contre 1 et de 4 propositions en trop. Environ 25 s par courriel contre 11 s avant, sur le processeur de la machine de dev ; non mesuré sur le mini PC.
+- Classement de mail par règle Sieve : le blocage n'était pas un bug mais la façon dont Mailu authentifie (le bon point d'entrée est `front`, voir le journal technique, section sur les filtres Sieve de Mailu).
+
+**Ce qui manque pour reprendre :**
+
+- un jeu de courriels réels annotés (celui qui a servi aux mesures est synthétique) ;
+- un cycle complet lancé depuis le cluster avec une vraie personne enrôlée (le CronJob est livré suspendu et n'a jamais tourné pour de vrai) ;
+- le coût réel sur le mini PC, sans GPU ;
+- la preuve d'utilité en usage : jugé « du gadget » le 2026-10-10, et toujours sans usage réel démontré.
+
+**Reprendre.** Partir de `master`, annuler le commit de retrait (`chore(ia): remove Ollama and the phase5 mail pipeline from master`), puis fusionner `annexe/ia-locale`. Ne pas fusionner `master` dans la branche annexe : le retrait y effacerait le travail.
 
 ## À retenir pour les décisions du présent
 

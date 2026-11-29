@@ -388,8 +388,8 @@ fi
 # viennent avec l'étape 4 de docs/installation-utilisateur.md).
 resolve_domain
 
-# Plages autorisées à joindre les outils d'admin (ArgoCD, Grafana, Ollama,
-# admin Uptime Kuma : <outil>.<domaine>). Relance : la valeur déjà configurée.
+# Plages autorisées à joindre les outils d'admin (ArgoCD, Grafana, admin
+# Uptime Kuma : <outil>.<domaine>). Relance : la valeur déjà configurée.
 # Sinon MYOWN_ADMIN_SOURCE_RANGES (liste séparée par des virgules), ou à défaut :
 # réseau local de cette machine + VPN d'admin (wg0, s'il existe) + réseau des
 # pods. Jamais le tunnel du relais mail : un VPS compromis ne doit atteindre
