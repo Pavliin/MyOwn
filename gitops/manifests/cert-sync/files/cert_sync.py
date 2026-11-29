@@ -49,6 +49,11 @@ WARN_DAYS = 14
 # A dedicated certificate must have at least this long left to be preferred
 # over the wildcard (otherwise a stuck renewal of it would leave us with less).
 PREFER_DEDICATED_DAYS = 7
+# A new certificate takes a while to reach the consumer: the kubelet refreshes a
+# mounted Secret within a minute or two, then front's certwatcher reloads nginx.
+# Seen on the dev cluster, where a check made a few minutes too early cried wolf.
+PROBE_WAIT = 150
+PROBE_EVERY = 15
 
 EXIT_OK, EXIT_NONE, EXIT_SOON, EXIT_NOT_SERVED, EXIT_CLUSTER = 0, 1, 2, 3, 4
 
@@ -208,7 +213,7 @@ def days(seconds):
     return int(seconds // DAY)
 
 
-def sync(args, cluster, now=None, probe=served_leaf, out=print):
+def sync(args, cluster, now=None, probe=served_leaf, out=print, sleep=time.sleep, probe_wait=PROBE_WAIT):
     now = time.time() if now is None else now
     with tempfile.TemporaryDirectory() as workdir:
         certs = read_acme(args.acme, workdir)
@@ -249,22 +254,23 @@ def sync(args, cluster, now=None, probe=served_leaf, out=print):
 
         status = EXIT_OK
         if args.probe:
-            try:
-                serial, _ = probe(args.probe, args.host, workdir)
-            except (OSError, ssl.SSLError, ValueError) as exc:
-                out(f"WARNING: could not read the certificate served on {args.probe}: {exc}")
-                serial = None
             wanted = best.serial if published else current.serial
-            if serial is None:
-                status = EXIT_NOT_SERVED if not published else status
-            elif serial != wanted:
-                if published:
-                    out(f"{args.probe} still serves the previous certificate: the pod picks the new file up within minutes; checked again tomorrow")
-                else:
-                    out(f"ERROR: {args.probe} serves another certificate than the Secret holds: the consumer did not reload it")
-                    status = EXIT_NOT_SERVED
+            served, waited = None, 0
+            while True:
+                try:
+                    served, _ = probe(args.probe, args.host, workdir)
+                except (OSError, ssl.SSLError, ValueError) as exc:
+                    served = None
+                    out(f"could not read the certificate served on {args.probe}: {exc}")
+                if served == wanted or waited >= probe_wait:
+                    break
+                sleep(PROBE_EVERY)
+                waited += PROBE_EVERY
+            if served == wanted:
+                out(f"{args.probe} serves the published certificate" + (f" (after {waited} s)" if waited else ""))
             else:
-                out(f"{args.probe} serves the published certificate")
+                out(f"ERROR: {args.probe} does not serve the certificate of the Secret {waited} s after it was published: the consumer did not reload it")
+                status = EXIT_NOT_SERVED
 
         if status == EXIT_OK and left < WARN_DAYS * DAY:
             out(f"ERROR: the certificate expires in {days(left)} days (Traefik renews 30 days before): its renewal is failing, see the Traefik logs")

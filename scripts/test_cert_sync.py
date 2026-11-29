@@ -91,12 +91,12 @@ class FakeCluster:
         self.restarted.append(target)
 
 
-def run(acme, cluster, now=None, probe_target=None, probe=None, restart=None):
+def run(acme, cluster, now=None, probe_target=None, probe=None, restart=None, sleep=lambda s: None):
     args = argparse.Namespace(acme=acme, host=HOST, namespace="mailu", secret="mailu-certificates",
                               probe=probe_target, restart=restart)
     log = io.StringIO()
     with redirect_stdout(log):
-        status = cs.sync(args, cluster, now=now, probe=probe or (lambda *a: (None, 0)), out=lambda line: print(line))
+        status = cs.sync(args, cluster, now=now, probe=probe or (lambda *a: (None, 0)), out=lambda line: print(line), sleep=sleep)
     return status, log.getvalue()
 
 
@@ -248,25 +248,35 @@ class Syncing(unittest.TestCase):
         with self.assertRaises(cs.ClusterError):
             run(self.acme, FakeCluster(fail=True), self.now)
 
-    def test_a_front_that_did_not_reload_is_reported(self):
+    def test_a_front_that_never_reloads_is_reported_after_waiting(self):
         cluster = FakeCluster()
         run(self.acme, cluster, self.now)
-        stale = lambda *a: ("0BAD", 0)
-        status, log = run(self.acme, cluster, self.now, probe_target="front:993", probe=stale)
+        naps = []
+        status, log = run(self.acme, cluster, self.now, probe_target="front:993", probe=lambda *a: ("0BAD", 0), sleep=naps.append)
         self.assertEqual(status, cs.EXIT_NOT_SERVED)
         self.assertIn("did not reload", log)
+        self.assertEqual(sum(naps), cs.PROBE_WAIT)
 
-    def test_a_front_still_serving_the_old_certificate_right_after_a_change_is_not_an_error(self):
+    def test_a_front_that_catches_up_while_we_wait_is_fine(self):
+        # the Secret was just published: the pod still serves the old one for a minute
         old = make(["DNS:example.test", "DNS:*.example.test"], days=20)
-        stale = lambda *a: (serial_of(old[0]), 0)
-        status, log = run(self.acme, FakeCluster(current=old[0]), self.now, probe_target="front:993", probe=stale)
+        answers = iter([serial_of(old[0]), serial_of(old[0]), serial_of(self.wild[0])])
+        status, log = run(self.acme, FakeCluster(current=old[0]), self.now, probe_target="front:993",
+                          probe=lambda *a: (next(answers), 0), sleep=lambda s: None)
         self.assertEqual(status, cs.EXIT_OK)
-        self.assertIn("still serves the previous", log)
+        self.assertIn("after 30 s", log)
 
-    def test_a_front_serving_the_right_certificate_is_fine(self):
+    def test_a_front_that_cannot_be_reached_is_reported(self):
+        def down(*a):
+            raise OSError("connection refused")
+        status, log = run(self.acme, FakeCluster(), self.now, probe_target="front:993", probe=down, sleep=lambda s: None)
+        self.assertEqual(status, cs.EXIT_NOT_SERVED)
+
+    def test_a_front_serving_the_right_certificate_is_fine_at_once(self):
+        naps = []
         good = lambda *a: (serial_of(self.wild[0]), 0)
-        status, _ = run(self.acme, FakeCluster(), self.now, probe_target="front:993", probe=good)
-        self.assertEqual(status, cs.EXIT_OK)
+        status, _ = run(self.acme, FakeCluster(), self.now, probe_target="front:993", probe=good, sleep=naps.append)
+        self.assertEqual((status, naps), (cs.EXIT_OK, []))
 
     def test_no_secret_material_is_ever_printed(self):
         cluster = FakeCluster()

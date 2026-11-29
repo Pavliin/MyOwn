@@ -390,7 +390,7 @@ Le Job échoue (jamais en silence) dans quatre cas, et ne touche alors pas à un
 | --- | --- | --- |
 | 1 | aucun certificat utilisable dans `acme.json` (tous périmés, clé qui ne correspond pas, certificat de test) | le renouvellement de Traefik échoue : voir ses journaux (`kubectl logs -n kube-system deploy/traefik \| grep -i acme`), le plus souvent le jeton du fournisseur DNS (erreur 403) → rotation ci-dessus |
 | 2 | publié, mais il expire dans moins de 14 jours | même cause, avec un peu de temps devant soi |
-| 3 | Mailu sert un autre certificat que celui du Secret | `kubectl rollout restart deployment mailu-front -n mailu` |
+| 3 | Mailu ne sert toujours pas le certificat du Secret 2 min 30 s après sa publication (il le recharge normalement en moins de deux minutes) | `kubectl rollout restart deployment mailu-front -n mailu` |
 | 4 | le cluster n'a pas répondu | relancer : `kubectl create job --from=cronjob/mailu-cert-sync cert-sync-manuel -n kube-system` |
 
 Uptime Kuma prévient aussi dans le salon « État du système » avant l'expiration du certificat des noms publics (réglages « expiration TLS » de Kuma). Un Job en échec est aussi annoncé dans `#admins` (section suivante).
