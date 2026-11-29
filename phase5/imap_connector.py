@@ -43,10 +43,34 @@ import email.header
 import email.utils
 import imaplib
 import os
+import ssl
 import sys
 
 IMAP_HOST = os.environ.get("MAILU_IMAP_HOST") or f"mailu.{os.environ.get('MYOWN_DOMAIN') or sys.exit('MYOWN_DOMAIN (ou MAILU_IMAP_HOST) est obligatoire.')}"
 IMAP_PORT = 993
+# Name the server certificate must be valid for, when it differs from the
+# address we connect to. Inside the cluster the pipeline connects to the
+# `mailu-front` Service (never to Dovecot, which checks no password), while
+# the certificate is the public one for the mail host name: without this the
+# verification would fail on a perfectly good certificate.
+IMAP_TLS_NAME = os.environ.get("MAILU_IMAP_TLS_NAME")
+
+
+class _ImapSSL(imaplib.IMAP4_SSL):
+    """IMAP4_SSL that really verifies the server certificate, against
+    IMAP_TLS_NAME (also sent as SNI) instead of the connection address when
+    one is set.
+
+    imaplib.IMAP4_SSL given no context builds an *unverified* one (no chain
+    check, no host name check): the mail token or password would go to
+    whatever answers. A default context verifies both."""
+
+    def __init__(self, host, port, ssl_context=None):
+        super().__init__(host, port, ssl_context=ssl_context or ssl.create_default_context())
+
+    def _create_socket(self, timeout):
+        sock = imaplib.IMAP4._create_socket(self, timeout)
+        return self.ssl_context.wrap_socket(sock, server_hostname=IMAP_TLS_NAME or self.host)
 
 
 def info(msg: str) -> None:
@@ -67,7 +91,7 @@ def list_recent_messages(mailbox: str, password: str, folder: str = "INBOX", lim
     """Real IMAP, read-only mode (`readonly=True`) so selecting the folder
     itself can never flip a message's \\Seen flag as a side effect —
     peeks headers explicitly for the same reason, never plain FETCH."""
-    conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT)
+    conn = _ImapSSL(IMAP_HOST, IMAP_PORT)
     try:
         conn.login(mailbox, password)
         conn.select(folder, readonly=True)
@@ -104,7 +128,7 @@ def fetch_message_text(mailbox: str, password: str, uid: str, folder: str = "INB
     needed by the extraction pipeline (step 6), which list_recent_messages
     alone (headers only) can't feed. Falls back to the first text/html
     part, stripped of tags, if no text/plain part exists."""
-    conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT)
+    conn = _ImapSSL(IMAP_HOST, IMAP_PORT)
     try:
         conn.login(mailbox, password)
         conn.select(folder, readonly=True)
