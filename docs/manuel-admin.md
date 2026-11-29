@@ -393,9 +393,44 @@ Le Job échoue (jamais en silence) dans quatre cas, et ne touche alors pas à un
 | 3 | Mailu sert un autre certificat que celui du Secret | `kubectl rollout restart deployment mailu-front -n mailu` |
 | 4 | le cluster n'a pas répondu | relancer : `kubectl create job --from=cronjob/mailu-cert-sync cert-sync-manuel -n kube-system` |
 
-Uptime Kuma prévient aussi dans le salon « État du système » avant l'expiration du certificat des noms publics (réglages « expiration TLS » de Kuma). Aucun message n'est envoyé quand un Job échoue : à regarder avec la commande ci-dessus après un incident, ou de temps en temps.
+Uptime Kuma prévient aussi dans le salon « État du système » avant l'expiration du certificat des noms publics (réglages « expiration TLS » de Kuma). Un Job en échec est aussi annoncé dans `#admins` (section suivante).
 
 Un cluster de dev qui n'a pas le jeton DNS de la prod ne renouvelle rien : ses certificats finissent périmés, sans autre conséquence. Lui donner un jeton **à lui** (un jeton distinct de celui de la prod, révocable séparément), puis `kubectl rollout restart deployment traefik -n kube-system`.
+
+### Alertes de tâches en échec
+
+Une sauvegarde, la mise à jour DynDNS ou la synchronisation des certificats qui échouent laissent un Job en erreur derrière elles, et rien ne le disait. Le service `job-alerts` (installé avec Tuwunel, namespace `job-alerts`) regarde toutes les 5 minutes les Jobs de tout le cluster et poste **une fois par échec** dans le salon d'administration `#admins` (le bot `@alertbot` et les membres de `myown-admins` en font partie) :
+
+```text
+[MyOwn Alerte] Tâche en échec : kube-system/mailu-cert-sync (trop d'essais ratés, code de sortie 1). Détail : kubectl logs -n kube-system job/mailu-cert-sync-29932090
+```
+
+- Le message donne la tâche, la cause, le code de sortie et la commande pour lire les journaux ; **jamais une ligne de journal** (un salon est lu par plusieurs personnes).
+- Seuls les échecs des dernières 24 heures sont annoncés, 5 messages au plus par passage (le reste est résumé), pour qu'une première mise en service ne noie pas le salon. Si Tuwunel est arrêté, l'annonce part à son retour.
+- Ce n'est **pas** une supervision de services : un pod qui redémarre en boucle ou un service lent ne passent pas par là, seulement les Jobs. Pour ça, Uptime Kuma (`#etat-du-systeme`).
+- Pour l'envoyer dans le salon de la famille plutôt que dans `#admins`, mettre `room: "#etat-du-systeme"` dans les valeurs du chart `job-alerts`.
+
+Essayer de bout en bout (sans attendre les 5 minutes) :
+
+```bash
+kubectl create namespace test-alerte
+kubectl apply -n test-alerte -f - <<'EOF'
+apiVersion: batch/v1
+kind: Job
+metadata: {name: echec-test}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers: [{name: x, image: "busybox:1.36", command: ["sh", "-c", "exit 3"]}]
+EOF
+kubectl create job -n job-alerts --from=cronjob/job-alerts alerte-test
+kubectl logs -n job-alerts job/alerte-test        # « announced: … », puis le message dans #admins
+kubectl delete namespace test-alerte
+```
+
+Si rien n'arrive : `kubectl logs -n job-alerts job/<le Job en échec>`. Les causes habituelles : Secret `tuwunel/tuwunel-bot` absent (un cluster de dev ancien), Tuwunel arrêté, ou le bot absent du salon. Un échec d'envoi n'est pas marqué comme annoncé : la passe suivante réessaie, et l'échec de `job-alerts` lui-même est annoncé au retour de Matrix.
 
 ## Pi-hole — DNS filtrant
 

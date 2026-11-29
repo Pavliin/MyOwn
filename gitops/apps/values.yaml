@@ -39,6 +39,7 @@ apps:
   - dyndns
   - immich
   - jellyfin
+  - job-alerts
   - livekit
   - livekit-turn-cert-sync
   - mailu
