@@ -1,0 +1,26 @@
+{{- if has "job-alerts" .Values.apps }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: job-alerts
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.revision }}
+      path: gitops/manifests/job-alerts
+      helm:
+        valuesObject:
+          domain: {{ include "myown.domain" . }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: job-alerts
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+{{- end }}

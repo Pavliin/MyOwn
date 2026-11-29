@@ -1,0 +1,89 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: job-alerts
+  namespace: job-alerts
+---
+# Read-only, cluster-wide: it has to see the Jobs of every namespace, and the Pods
+# that carry a `job-name` label (for the exit code). It changes nothing outside its
+# own namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: job-alerts
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: job-alerts
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: job-alerts
+subjects:
+  - kind: ServiceAccount
+    name: job-alerts
+    namespace: job-alerts
+---
+# The bot's login, that one Secret and nothing else in the namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-alerts-bot
+  namespace: tuwunel
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["tuwunel-bot"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: job-alerts-bot
+  namespace: tuwunel
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-alerts-bot
+subjects:
+  - kind: ServiceAccount
+    name: job-alerts
+    namespace: job-alerts
+---
+# Its own memory: the Jobs already announced.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-alerts-state
+  namespace: job-alerts
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["job-alerts-state"]
+    verbs: ["get", "update", "patch"]
+  # `create` can't be scoped by resourceNames: the object doesn't exist yet.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: job-alerts-state
+  namespace: job-alerts
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-alerts-state
+subjects:
+  - kind: ServiceAccount
+    name: job-alerts
+    namespace: job-alerts

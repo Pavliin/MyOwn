@@ -1,0 +1,12 @@
+# Fourni par l'Application parente (gitops/apps).
+domain: ""
+
+# Alias du salon où poster, sans le domaine. #admins : le salon d'administration
+# de Tuwunel, dont le bot (@alertbot) et les membres de `myown-admins` sont
+# membres. #etat-du-systeme le rendrait visible de toute la famille.
+room: "#admins"
+
+schedule: "*/5 * * * *"
+tuwunelUrl: http://tuwunel.tuwunel.svc.cluster.local:8008
+# Seuls les échecs de moins de ce nombre d'heures sont annoncés.
+maxAgeHours: 24

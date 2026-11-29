@@ -52,6 +52,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 scripts/test_cert_sync.py
+      - run: python3 scripts/test_job_alerts.py
 
   renovate:
     # Les templates Helm de gitops/apps/ sont suivis par regex (renovate.json) :

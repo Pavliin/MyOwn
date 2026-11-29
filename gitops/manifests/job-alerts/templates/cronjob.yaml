@@ -1,0 +1,74 @@
+# Nothing else says that a Job failed: a backup, the DynDNS update or the
+# certificate sync that fails just leaves a failed Job behind. This looks every few
+# minutes and posts once per failure in the administrators' Matrix room. What it
+# does and refuses to do is in files/job_alerts.py (tests: scripts/test_job_alerts.py).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: job-alerts-script
+  namespace: job-alerts
+data:
+  job_alerts.py: |
+{{ .Files.Get "files/job_alerts.py" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: job-alerts
+  namespace: job-alerts
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      template:
+        spec:
+          serviceAccountName: job-alerts
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job-alerts
+              image: alpine/k8s:1.30.0
+              command: ["python3", "/scripts/job_alerts.py"]
+              args:
+                - --domain={{ .Values.domain }}
+                - --room={{ .Values.room }}
+                - --tuwunel-url={{ .Values.tuwunelUrl }}
+                - --max-age-hours={{ .Values.maxAgeHours }}
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                name: job-alerts-script
+            - name: tmp
+              emptyDir:
+                medium: Memory
+                sizeLimit: 8Mi

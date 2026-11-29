@@ -1,0 +1,8 @@
+apiVersion: v2
+name: job-alerts
+description: >-
+  Prévient les administrateurs, dans le salon Matrix d'administration de Tuwunel,
+  quand un Job du cluster (sauvegarde, DynDNS, synchronisation des certificats…)
+  a échoué. Le domaine est injecté par l'Application parente (gitops/apps).
+type: application
+version: 1.0.0
