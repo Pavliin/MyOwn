@@ -39,7 +39,7 @@ Principe directeur : **une installation n'exige que ce que réclament les servic
 
 Avoir un **nom de domaine** et être **accessible depuis internet** sont deux choses différentes : un domaine suffit à obtenir de vrais certificats (le cadenas du navigateur) sans ouvrir la moindre porte vers la maison. D'où deux niveaux, choisis en premier à l'installation. Le nom de domaine est donc **obligatoire** : c'est la seule barrière d'entrée, une dizaine d'euros par an.
 
-**Pas de niveau sans domaine** (prévu au départ comme « niveau A », abandonné le 2026-10-29 avant d'être implémenté). En HTTP, sans certificat, il ne restait qu'Immich derrière Authentik : Vaultwarden, Nextcloud, Tuwunel, LiveKit et Mailu exigent HTTPS, Jellyfin dépend de Nextcloud, Ollama ne sert qu'au tri des mails. Les identifiants y auraient circulé en clair sur le réseau de la maison (Wi-Fi invité compris), passer ensuite à un domaine aurait changé toutes les adresses, et il aurait fallu maintenir des Ingress HTTP en double et imposer Pi-hole pour la résolution des noms. À réintroduire seulement si un vrai besoin « photos seules, zéro domaine » apparaît.
+**Pas de niveau sans domaine** (prévu au départ comme « niveau A », abandonné le 2026-10-29 avant d'être implémenté). En HTTP, sans certificat, il ne restait qu'Immich derrière Authentik : Vaultwarden, Nextcloud, Tuwunel, LiveKit et Mailu exigent HTTPS, Jellyfin dépend de Nextcloud. Les identifiants y auraient circulé en clair sur le réseau de la maison (Wi-Fi invité compris), passer ensuite à un domaine aurait changé toutes les adresses, et il aurait fallu maintenir des Ingress HTTP en double et imposer Pi-hole pour la résolution des noms. À réintroduire seulement si un vrai besoin « photos seules, zéro domaine » apparaît.
 
 #### B — Accès à la maison seulement
 
@@ -72,7 +72,7 @@ Avoir un **nom de domaine** et être **accessible depuis internet** sont deux ch
 
 | Service | B | C | Contrainte |
 |---|---|---|---|
-| Authentik, Vaultwarden, Nextcloud, Jellyfin, Immich, Ollama, Uptime Kuma, supervision | ✅ | ✅ | — |
+| Authentik, Vaultwarden, Nextcloud, Jellyfin, Immich, Uptime Kuma, supervision | ✅ | ✅ | — |
 | Tuwunel | ✅ sans fédération | ✅ | identité Matrix définitive |
 | LiveKit | ✅ à la maison | ✅ | certificat TURN |
 | Mailu | — | ✅ + VPS | réception internet, relais |
@@ -91,7 +91,7 @@ Avoir un **nom de domaine** et être **accessible depuis internet** sont deux ch
 #### Prérequis et protections transverses (ajoutés le 2026-10-22)
 
 - **Vérification des signatures de commits par ArgoCD, avant toute ouverture à d'autres foyers.** Une installation applique ce que dit le dépôt suivi, avec tous les droits sur le cluster : suivre le dépôt du projet, c'est faire confiance au compte qui le publie (un compte compromis atteindrait toutes les installations qui synchronisent). Synchronisation manuelle et tags limitent déjà ce risque ; ArgoCD peut en plus refuser tout commit non signé par une clé de confiance. Le paramètre `repoURL` (suivre un fork) n'ajoute pas ce risque, il le rend seulement visible.
-- **Adresse réelle des visiteurs** : le Service de Traefik est en `externalTrafficPolicy: Local` (corrigé le 2026-10-22, voir `notes-techniques.md`). C'est la condition pour que le filtrage par adresse des outils d'administration (ArgoCD, Grafana, Ollama : `<outil>.<domaine>`, réservés au réseau local et au VPN) ait un sens, et pour qu'Authentik distingue un attaquant du reste de la famille.
+- **Adresse réelle des visiteurs** : le Service de Traefik est en `externalTrafficPolicy: Local` (corrigé le 2026-10-22, voir `notes-techniques.md`). C'est la condition pour que le filtrage par adresse des outils d'administration (ArgoCD, Grafana : `<outil>.<domaine>`, réservés au réseau local et au VPN) ait un sens, et pour qu'Authentik distingue un attaquant du reste de la famille.
 
 ### Configuration d'installation
 

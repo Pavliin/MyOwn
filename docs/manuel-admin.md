@@ -16,7 +16,7 @@ Vaultwarden, organisation « MyOwn — administration », remplie par
 kubectl get secret <secret> -n <namespace> -o jsonpath='{.data.<clé>}' | base64 -d; echo
 ```
 
-ArgoCD, Grafana, Ollama et l'admin Uptime Kuma ne sont **jamais** accessibles
+ArgoCD, Grafana et l'admin Uptime Kuma ne sont **jamais** accessibles
 depuis internet : uniquement depuis le réseau de la maison ou via le VPN
 d'administration (WireGuard) — choix délibéré, pas un oubli. (Les pages
 d'administration de Nextcloud, Immich, Mailu… font partie de leur application,
@@ -32,7 +32,6 @@ plus rien à ajouter dans `/etc/hosts` :
 | ArgoCD | `https://argocd.<domaine>` |
 | Grafana | `https://grafana.<domaine>` |
 | Admin Uptime Kuma | `https://uptime.<domaine>` |
-| Ollama (API) | `https://ollama.<domaine>` |
 
 Depuis internet, ces noms existent (le DNS public couvre tout le domaine)
 mais Traefik répond **403** : seules les adresses du réseau local, du VPN

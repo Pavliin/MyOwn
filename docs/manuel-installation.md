@@ -94,7 +94,7 @@ Puis poser dans les valeurs de `root` le domaine et les plages autorisées pour 
 
 ## 9. Noms et certificats
 
-Un seul schéma de noms : `<service>.<domaine>` (`authentik`, `vaultwarden`, `nextcloud`…, et pour les outils d'admin `argocd`, `grafana`, `ollama`, `uptime`). Les certificats sont de vrais certificats Let's Encrypt, un seul wildcard pour tout le domaine, obtenus par validation DNS (section 16) — plus aucune autorité locale (mkcert) ni nom `myown-*.local` depuis le 2026-10-27.
+Un seul schéma de noms : `<service>.<domaine>` (`authentik`, `vaultwarden`, `nextcloud`…, et pour les outils d'admin `argocd`, `grafana`, `uptime`). Les certificats sont de vrais certificats Let's Encrypt, un seul wildcard pour tout le domaine, obtenus par validation DNS (section 16) — plus aucune autorité locale (mkcert) ni nom `myown-*.local` depuis le 2026-10-27.
 
 HTTPS n'est pas un confort ici : Vaultwarden a besoin de l'API Subtle Crypto du navigateur (contexte sécurisé obligatoire), l'app SSO de Nextcloud (`user_oidc`) refuse le HTTP, et le cookie de session SSO de Tuwunel est marqué `Secure`.
 
@@ -193,7 +193,7 @@ MYOWN_DOMAIN=<domaine> MYOWN_ADMIN_EMAIL=<adresse> MYOWN_DNS_PROVIDER=<code lego
 
 Le niveau est enregistré dans la valeur `exposure` de `root` ; une relance le garde. En changer = relancer avec l'autre valeur : de C à B, l'installeur arrête le DynDNS (son Secret est gardé pour un retour en C) et Mailu. Les enregistrements DNS déjà écrits chez le fournisseur restent en place. **Une machine de test doit avoir son propre sous-domaine** (`vm.<domaine>`…) : en C, le DynDNS le repointe vers elle.
 
-**Choix des services** : seul le socle est imposé, Authentik (identité) et Vaultwarden (reçoit les secrets générés, cf. `installation-utilisateur.md`). Le reste se coche dans une liste (Tuwunel, Uptime Kuma, Nextcloud, Immich, Jellyfin, LiveKit, Mailu, Ollama, supervision). Les dépendances sont ajoutées d'office (Jellyfin → Nextcloud, LiveKit → Tuwunel). Sans question : `MYOWN_SERVICES=nextcloud,immich` (ou `all`, ou `none` pour le socle seul).
+**Choix des services** : seul le socle est imposé, Authentik (identité) et Vaultwarden (reçoit les secrets générés, cf. `installation-utilisateur.md`). Le reste se coche dans une liste (Tuwunel, Uptime Kuma, Nextcloud, Immich, Jellyfin, LiveKit, Mailu, supervision). Les dépendances sont ajoutées d'office (Jellyfin → Nextcloud, LiveKit → Tuwunel). Sans question : `MYOWN_SERVICES=nextcloud,immich` (ou `all`, ou `none` pour le socle seul).
 
 **Relancer le script** ajoute les services nouvellement cochés et **arrête** ceux décochés, après confirmation (`MYOWN_ASSUME_YES=1` en non interactif). Un service arrêté perd ses pods, jamais ses données : ses volumes sont marqués `Delete=false` avant suppression de son `Application`, et une réactivation les retrouve tels quels. Les dossiers `hostPath` ne sont jamais touchés. L'état installé n'est stocké nulle part ailleurs que dans le cluster (filtre `directory.include` de l'Application `root`). Une relance ne change jamais la version d'ArgoCD en place, ni la révision suivie par `root` (sauf `MYOWN_ARGOCD_VERSION` / `MYOWN_REVISION` explicites).
 
