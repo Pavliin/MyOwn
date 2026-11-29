@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.40](https://github.com/Pavliin/MyOwn/compare/v0.1.39...v0.1.40) (2026-11-29)
+
+### Fonctionnalités
+
+* **noeud-ami:** off-site copy of Restic repositories to a friend node ([cbfef09](https://github.com/Pavliin/MyOwn/commit/cbfef09b9cde0bad43ffa164f7252b40c06fde3b))
+
+### Correctifs
+
+* **admin:** wait for the recovery flow blueprint on a fresh install ([8df6b2a](https://github.com/Pavliin/MyOwn/commit/8df6b2a1b8a3417279f15a4edbd812d81cb7b57f))
+* **install:** wait for k3s to create CoreDNS before restarting it ([953468a](https://github.com/Pavliin/MyOwn/commit/953468ae196c6290311c61196dad4ecc47ce2f26))
+
+### Documentation
+
+* **noeud-ami:** document the friend node and its VM validation ([485f6c3](https://github.com/Pavliin/MyOwn/commit/485f6c37ef0bc336f26861e5294c3a5f0b4e3f67))
 ## [0.1.39](https://github.com/Pavliin/MyOwn/compare/v0.1.38...v0.1.39) (2026-11-28)
 
 ### Fonctionnalités
