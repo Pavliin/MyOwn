@@ -8,10 +8,14 @@ Run:  cd phase5 && python3 -m unittest -v test_extraction
 """
 
 import json
+import os
 import unittest
 from contextlib import contextmanager
 from datetime import date
 from unittest import mock
+
+# These modules refuse to import without an install domain (any value will do offline).
+os.environ.setdefault("MYOWN_DOMAIN", "example.test")
 
 import extraction
 
