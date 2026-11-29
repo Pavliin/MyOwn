@@ -467,7 +467,7 @@ sudo scripts/secrets-usb.sh copier /media/<utilisateur>/<clé>
 
 Le script lance une sauvegarde immédiate, copie le dépôt chiffré tel quel dans `myown-secrets-backup/` sur la clé, puis le vérifie depuis la clé : `restic check`, restauration du dernier snapshot en mémoire, comparaison Secret par Secret avec le cluster (seuls des noms et des comptes sont affichés). Le mot de passe est demandé à la main, depuis le coffre ou le papier : la vérification prouve aussi que cette copie du mot de passe est la bonne. Il n'est jamais écrit sur la clé. `verifier` au lieu de `copier` refait seulement la vérification. **Refaire `copier` après chaque changement de secrets** : nouveau service, rotation d'un secret, remise des clés (après `transfert retrait`, une ancienne copie ne s'ouvre plus qu'avec l'ancien mot de passe). Démonter la clé (`umount`) avant de la retirer.
 
-- **Données des services** (photos, fichiers, mail) : leurs dépôts Restic sont aussi sur le même disque, et n'ont pas encore de copie hors machine (« nœud ami »).
+- **Données des services** (photos, fichiers, mail) : leurs dépôts Restic sont aussi sur le même disque. Leur copie hors machine passe par le nœud ami (section suivante). Cette copie contient aussi la sauvegarde des secrets, mais la clé USB reste nécessaire : elle seule permet de reconstruire le tunnel vers le nœud ami.
 
 ### Reprise après perte du serveur
 
@@ -485,14 +485,35 @@ Validée dans une VM neuve le 2026-11-28 (`notes-techniques.md`). Il faut la cl�
 
    Juste après k3s, l'installeur demande le mot de passe de la sauvegarde. Il recrée alors tous les Secrets du dernier snapshot de la clé, avant le premier démarrage de chaque service, et ne génère ensuite que ce qui manque. Les identifiants du fournisseur DNS et la configuration DynDNS font partie de la sauvegarde : pas besoin de fichiers d'identifiants. Le mot de passe de la sauvegarde reste le même. Si un Secret existe déjà avec une autre valeur, l'installeur s'arrête sans rien écraser.
 
-4. **Données** : les services repartent vides, avec leurs anciens secrets. Les données se restaurent service par service depuis une copie hors machine de leur dépôt Restic, qui s'ouvre avec le `RESTIC_PASSWORD` de leur Secret, maintenant restauré. Exemple validé pour Vaultwarden, avec le dépôt copié dans `<clé>/noeud-ami/vaultwarden-repo` :
-   - `kubectl scale statefulset vaultwarden -n vaultwarden --replicas=0` ;
-   - un pod `restic/restic` monte ce dossier sur `/repo` et la PVC `data-vaultwarden-0` sur `/data`, avec `RESTIC_PASSWORD` tiré de `vaultwarden-secrets`, et lance `restic restore latest:/data --target /data --delete` ;
-   - `--replicas=1`.
-
-   **Aujourd'hui, aucune copie hors machine des données n'existe** : après la perte du disque, seuls les secrets reviennent. Les comptes, photos, fichiers et mails seraient perdus.
+4. **Données** : les services repartent vides, avec leurs anciens secrets. Elles reviennent du nœud ami (section suivante) :
+   - `sudo scripts/noeud-ami.sh brancher` : le tunnel revient de la sauvegarde des secrets, avec les mêmes clés. Le nœud ami se reconnecte seul, dès que le domaine pointe vers la nouvelle machine (DynDNS) ;
+   - `sudo scripts/noeud-ami.sh rapatrier <service>` pour chaque service : son dépôt Restic revient du nœud ami dans son dépôt local ;
+   - restaurer ensuite les données du service depuis ce dépôt local. Exemple pour Vaultwarden : `kubectl scale statefulset vaultwarden -n vaultwarden --replicas=0` ; un pod `restic/restic` monte la PVC `vaultwarden-restic-repo` sur `/repo` et `data-vaultwarden-0` sur `/data`, avec `RESTIC_PASSWORD` tiré de `vaultwarden-secrets`, et lance `restic restore latest:/data --target /data --delete` ; `--replicas=1`. Les services avec une base Postgres (Nextcloud, Immich, Authentik) ont en plus un `pg_dump` à réimporter : voir `notes-techniques.md`, service par service.
 
 5. `python3 scripts/myown-admin.py coffre`, puis `sync --apply`, comme après toute installation.
+
+## Nœud ami — copie hors machine des sauvegardes
+
+Une petite machine chez quelqu'un d'autre (Raspberry Pi 4 ou 5 en 64 bits, disque USB alimenté, ou toute machine Debian/Ubuntu) garde une copie des dépôts Restic de tous les services et de la sauvegarde des secrets. Il n'y a pas de k3s sur cette machine, et pas besoin de nom de domaine : le nœud ami appelle ce serveur par un tunnel WireGuard dédié (`wg-ami`, `10.100.2.0/24`, port UDP 51822).
+
+- **Ce que voit l'ami** : rien. Les dépôts sont chiffrés ici, avec les mots de passe des Secrets des services.
+- **Ce que peut ce serveur** : ajouter des snapshots, jamais en effacer ni en modifier (rest-server en mode *append-only*). Un serveur compromis ne peut pas détruire la copie. Contrepartie : rien n'est élagué là-bas, le disque de l'ami se remplit au rythme des changements.
+- **Isolation** : ce serveur refuse toute connexion ouverte depuis le tunnel, et le nœud ami n'y accepte que le port du rest-server.
+
+**Mise en place** :
+
+1. Sur le serveur : `sudo scripts/noeud-ami.sh brancher`. Le tunnel est créé et copié dans la sauvegarde des secrets, la copie nocturne est activée (valeur `noeudAmi.url` de root, Application `noeud-ami`). Le script écrit `~/myown-noeud-ami.conf`, qui contient la clé privée du nœud ami. Par défaut, le nœud ami appelle `<domaine>:51822` : prévoir la redirection 51822/udp sur la box. Pour un nœud ami sur le même réseau local, utiliser `MYOWN_AMI_ENDPOINT=<IP locale du serveur>:51822`, car la box ne renvoie pas l'UDP vers l'intérieur.
+2. Copier ce fichier sur le nœud ami (`scp`), puis le supprimer du serveur.
+3. Sur le nœud ami, avec le disque monté de façon permanente (`/etc/fstab`) et un clone du dépôt : `sudo scripts/noeud-ami-installer.sh installer myown-noeud-ami.conf <dossier sur le disque>`. Supprimer ensuite le fichier.
+4. Sur le serveur : `sudo scripts/noeud-ami.sh copier` lance une première copie, puis `sudo scripts/noeud-ami.sh etat`.
+
+**Préparer le nœud ami à la maison** : la première copie envoie tout (environ la taille des dépôts locaux). Elle va beaucoup plus vite sur le réseau local. On prépare donc le nœud ami avec `MYOWN_AMI_ENDPOINT=<IP locale>:51822`, on fait la première copie, puis on le déplace chez l'ami. Là-bas : `sudo scripts/noeud-ami-installer.sh adresse <domaine>:51822` (ou `brancher` avec la bonne adresse avant d'écrire la configuration).
+
+**Chaque nuit**, entre 05:00 et 06:00, après les sauvegardes locales : un `CronJob` `<service>-noeud-ami` par dépôt lance `restic copy` (seuls les nouveaux snapshots partent), puis `restic check`. Un nœud ami éteint fait échouer la copie de la nuit sans toucher à la sauvegarde locale. La copie suivante rattrape ce qui manque.
+
+**Suivi** : `sudo scripts/noeud-ami.sh etat` sur le serveur (dernière poignée de main, dernière copie réussie de chaque dépôt, Jobs en échec). `sudo scripts/noeud-ami-installer.sh etat` sur le nœud ami (tunnel, disque, taille et date du dernier snapshot reçu de chaque dépôt).
+
+**Changer de nœud ami** : `MYOWN_AMI_RENOUVELER=1 sudo scripts/noeud-ami.sh brancher` émet de nouvelles clés, et l'ancien nœud ne peut plus se connecter. Le nouveau nœud reçoit tout à la première copie.
 
 ## Mises à jour des briques
 

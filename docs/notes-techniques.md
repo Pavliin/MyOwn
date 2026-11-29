@@ -1624,3 +1624,31 @@ Quad9 refuse toute requête venant de France (`REFUSED`, EDE 18 « Service unava
   3. `nginx-unprivileged` sert le résultat, en lecture seule.
 - **Validé sur le cluster de dev**, déployé à la main hors ArgoCD sur la branche : 22 adresses réelles dans le manuel utilisateur, aucun `<domaine>` restant, lien canonique `https://aide.<domaine>/`, favoris servis.
 - **Passage de la production** : à la release suivante. Il faut aussi retirer chez le fournisseur DNS l'enregistrement `aide` qui pointait vers GitHub (le joker `*` prend le relais), et dépublier le site GitHub Pages.
+
+## Nœud ami : copie hors machine des sauvegardes, validée en VM (2026-11-29)
+
+**Besoin** : les dépôts Restic des services sont sur le même disque que les données. La clé USB ne garde que la sauvegarde des secrets ; une perte du disque emportait les comptes, photos, fichiers et mails. Il n'y avait pas encore de vrai nœud ami : le mécanisme est construit de façon générique, puis validé avec une VM qui joue le nœud ami.
+
+**Conception** :
+
+- **Nœud ami** (`scripts/noeud-ami-installer.sh`) : Raspberry Pi 64 bits ou toute machine Debian/Ubuntu, sans k3s. Deux services seulement : WireGuard (`wg-ami`) et `rest-server` 0.14.0 (binaire officiel, empreinte SHA256 figée par architecture) en `--append-only --no-auth`, écoutant sur l'adresse du tunnel. Service systemd durci (`ProtectSystem=strict`, utilisateur dédié, seul le dossier des dépôts en écriture).
+- **Pas de nom de domaine pour l'ami** : c'est lui qui ouvre le tunnel (keepalive 25 s) vers `<domaine>:51822`, tenu à jour par le DynDNS. Seule la box du serveur a une redirection UDP à poser. Sur le même réseau local, il vise l'IP locale du serveur : la box ne renvoie pas l'UDP vers l'intérieur (même limite que LiveKit).
+- **Sans authentification HTTP** : le tunnel en tient lieu. Le pare-feu du nœud ami refuse le port 8000 hors du tunnel et toute autre connexion par le tunnel. Un nœud ami ne sert donc qu'une installation. Plusieurs installations demanderont un tunnel, un port et un dossier chacune (réciprocité, `roadmap.md` Phase 6).
+- **Côté serveur** (`scripts/noeud-ami.sh brancher`) : tunnel serveur `10.100.2.1/24`. `PostUp` refuse toute connexion nouvelle venant du tunnel, en `INPUT` (l'hôte) et en `FORWARD` (pods et services exposés par k3s). Configuration copiée dans `myown-backup/host-config`, comme les autres tunnels. La valeur `noeudAmi.url` de root active l'Application `noeud-ami`, hors liste `apps` (nouvelle catégorie `MYOWN_VALUE_APPS` du catalogue de l'installeur).
+- **Copie** (`gitops/manifests/noeud-ami`) : un `CronJob` `<service>-noeud-ami` par dépôt installé, dans le namespace du service, monte sa PVC `<service>-restic-repo`. Il lance `restic copy`, puis `restic check`, entre 05:00 et 06:00 après toutes les sauvegardes locales. Le sous-dépôt distant est créé avec `--copy-chunker-params`, sans quoi la déduplication entre les deux dépôts serait perdue, et avec le même mot de passe : une reprise n'a besoin que de la sauvegarde des secrets. `--retry-lock 1h` attend un `forget --prune` local en cours. Avec `backoffLimit: 1` et `restartPolicy: Never`, un nœud ami éteint donne un Job en échec, pas une boucle.
+- **Reprise** : `brancher` remet le tunnel depuis `host-config`, avec les mêmes clés. `rapatrier <service>` lance le même pod que la copie nocturne, sens inversé (nœud ami → dépôt local). On restaure ensuite comme d'habitude depuis le dépôt local.
+
+**Test** (deux VM qemu sur la partition Data, réseau utilisateur ; le nœud ami joint le serveur par `10.0.2.2:51822`, redirection UDP de qemu) :
+
+- **Serveur** : installation neuve (Authentik + Vaultwarden) depuis la branche. Sauvegardes locales, empreintes SHA256 des fichiers de Vaultwarden relevées, `brancher`, puis `noeud-ami-installer.sh installer` sur le nœud ami (disque ext4 séparé, monté par `/etc/fstab`). `copier` : 3/3 dépôts copiés (authentik, secrets-backup, vaultwarden).
+- **Append-only** : depuis le serveur, `restic forget <id>` sur le dépôt du nœud ami renvoie `403 Forbidden`. Le snapshot est toujours là.
+- **Isolation** : depuis le serveur, seul le port 8000 du nœud ami répond (22 fermé). Depuis le nœud ami, rien ne répond sur le serveur (22, 443, 6443, 10250, ping).
+- **Sinistre** : copie USB des secrets (5/5, dont `host-config` avec `wg-ami.conf`), serveur éteint, image Ubuntu vierge. `install.sh` avec `MYOWN_SECRETS_FROM` : 6 Secrets recréés, 5/5 identiques. `brancher` : tunnel restauré, même clé publique, et le nœud ami se reconnecte seul en moins de 32 s. `rapatrier vaultwarden`, puis `restic restore latest:/data --target /data --delete` : les 4 fichiers de Vaultwarden (`db.sqlite3`, `-wal`, `-shm`, `rsa_key.pem`) ont exactement les empreintes du serveur perdu.
+- **Après la reprise** : une nouvelle sauvegarde puis une copie n'envoient que le nouveau snapshot. Celui revenu du nœud ami est reconnu comme déjà présent par `restic copy`, qui garde la trace du snapshot d'origine.
+
+**Bugs trouvés en route** (installation neuve, sans lien avec le nœud ami) :
+
+- **CoreDNS redémarré avant d'exister** : juste après « nœud prêt », k3s n'a pas encore créé le Deployment `coredns`, et `install.sh` échouait (`NotFound`). Il l'attend désormais (2 min au plus). Les installations précédentes avaient eu l'ordre favorable par chance.
+- **`myown-admin init` sans flow de récupération** : il attendait le blueprint du groupe admin, pas celui du flow de récupération, appliqué un peu plus tard par le worker. Une minute après l'échec, la marque avait bien son flow. `init` réessaie désormais aussi dans ce cas (10 min au plus).
+
+**Pas encore fait** : le vrai nœud ami. Préparé à la maison (première copie par le réseau local), puis déplacé chez un ami (`noeud-ami-installer.sh adresse <domaine>:51822`). La restauration des services à base Postgres depuis un dépôt rapatrié (Nextcloud, Immich, Authentik : `pg_dump` à réimporter) n'est pas scriptée et n'a pas été rejouée ici.

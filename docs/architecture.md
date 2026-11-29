@@ -51,7 +51,7 @@ Le projet n'est pas une réécriture des briques critiques (mot de passe, mail, 
         Ollama (tri/résumé mail, local)
 
         Monitoring : Prometheus + Grafana + Uptime Kuma
-        Sauvegarde : Restic (chiffré) ──────────► NAS chez un ami (offsite)
+        Sauvegarde : Restic (chiffré) ──────────► nœud ami (offsite, WireGuard)
 ```
 
 ## 5. Composants applicatifs
@@ -123,7 +123,7 @@ Un domicile résidentiel français est structurellement inadapté à l'envoi de 
 
 ## 9. Sauvegarde & continuité
 
-- Règle 3-2-1 : copie locale (mini PC) + copie chiffrée chez un ami technophile (réciprocité communautaire, sans coût récurrent).
+- Règle 3-2-1 : copie locale (mini PC) + copie chiffrée chez un ami technophile (réciprocité communautaire, sans coût récurrent). Mise en œuvre (2026-11-29) : « nœud ami » léger (Raspberry Pi + disque, sans k3s ni nom de domaine), qui appelle le serveur par un tunnel WireGuard dédié et n'expose qu'un rest-server Restic en append-only. Le serveur y copie chaque nuit ses dépôts, déjà chiffrés, sans pouvoir effacer quoi que ce soit (`manuel-admin.md`, « Nœud ami »).
 - **Restic** pour les sauvegardes (snapshots, déduplication, rétention), pas Syncthing (qui répliquerait aussi les suppressions/corruptions en temps réel et n'offre pas de politique de rétention).
 - Restauration à tester régulièrement (une sauvegarde non testée n'est pas une sauvegarde).
 
