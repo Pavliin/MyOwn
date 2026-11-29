@@ -1,0 +1,39 @@
+{{- if has "phase5-mail" .Values.apps }}
+# Pipeline mail de la Phase 5 (IA locale) : CronJob, gitops/manifests/phase5-mail.
+# Hors de la liste `apps` par défaut : il suppose Ollama, Mailu, Nextcloud et
+# Tuwunel, et des utilisateurs enrôlés (scripts/phase5-enroll.py). Pour
+# l'activer, ajouter `phase5-mail` à `apps` dans les valeurs de root.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: phase5-mail
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.revision }}
+    path: gitops/manifests/phase5-mail
+    helm:
+      valuesObject:
+        domain: {{ include "myown.domain" . }}
+        repoURL: {{ .Values.repoURL }}
+        revision: {{ .Values.revision }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: phase5-mail
+  # `suspend` est le seul réglage qu'un admin change à la main (kubectl patch) :
+  # sans cela, selfHeal le remettrait à true à chaque synchronisation.
+  ignoreDifferences:
+    - group: batch
+      kind: CronJob
+      jsonPointers:
+        - /spec/suspend
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+{{- end }}

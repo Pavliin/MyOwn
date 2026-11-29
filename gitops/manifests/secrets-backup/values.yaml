@@ -20,6 +20,9 @@ secrets:
   # DNS et configuration DynDNS (manuel-installation.md §16).
   - kube-system/dns-provider-credentials
   - dyndns/dyndns-config
+  # Accès dédiés du pipeline mail de la Phase 5 (scripts/phase5-enroll.py) : liste des
+  # personnes enrôlées et leurs jetons, absent tant que personne n'est enrôlé.
+  - phase5-mail/phase5-mail-secrets
   # Configuration d'hôte (WireGuard du serveur et du VPS), copiée par
   # scripts/host-config-backup.sh — jamais dans le dépôt.
   - myown-backup/host-config

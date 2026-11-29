@@ -1,0 +1,117 @@
+# Pipeline mail → agenda/tâches, exécuté sans personne devant l'écran
+# (phase5/cron_runner.py → orchestrator.py).
+#
+# Aucune image maison, aucun secret dans le dépôt :
+#   1. `clone` récupère phase5/ à la révision suivie par root (un tag en
+#      production), exactement comme le site d'aide ;
+#   2. le conteneur installe les dépendances épinglées (phase5/requirements.txt)
+#      dans un venv puis lance cron_runner.py ;
+#   3. les identifiants viennent du Secret `phase5-mail-secrets`, rempli dans
+#      le cluster par scripts/phase5-enroll.py, jamais commité.
+#
+# concurrencyPolicy Forbid + activeDeadlineSeconds sous l'intervalle : Ollama
+# tourne sur CPU (quelques tokens par seconde) et deux exécutions qui se
+# chevauchent se disputeraient le même modèle sans aller plus vite.
+#
+# PHASE5_IN_CLUSTER=true : toutes les adresses sont celles des Services du
+# cluster (cluster_target.py), aucun kubectl, aucun accès à l'API Kubernetes
+# (le jeton de ServiceAccount n'est même pas monté). Pour IMAP, la connexion
+# va au Service `mailu-front` et le certificat est vérifié pour le nom public
+# du serveur mail (MAILU_IMAP_TLS_NAME) : jamais directement à Dovecot, qui ne
+# vérifie aucun mot de passe (voir mailu-network-policy).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: phase5-mail
+  labels:
+    app: phase5-mail
+spec:
+  suspend: {{ .Values.suspend }}
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 840
+      template:
+        metadata:
+          labels:
+            app: phase5-mail
+          annotations:
+            myown/revision: {{ required "revision" .Values.revision | quote }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: clone
+              image: alpine/git:2.54.0
+              args: ["clone", "--depth", "1", "--branch", {{ .Values.revision | quote }}, {{ required "repoURL" .Values.repoURL | quote }}, "/work/src"]
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+          containers:
+            - name: phase5-mail
+              image: python:3.13.17-slim
+              workingDir: /work/src/phase5
+              command:
+                - bash
+                - -ec
+                - |
+                  python3 -m venv /tmp/venv
+                  /tmp/venv/bin/pip install --quiet --no-cache-dir -r requirements.txt
+                  exec /tmp/venv/bin/python cron_runner.py
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: PHASE5_IN_CLUSTER
+                  value: "true"
+                - name: MYOWN_DOMAIN
+                  value: {{ required "domain" .Values.domain | quote }}
+                - name: TUWUNEL_URL
+                  value: "http://tuwunel.tuwunel.svc.cluster.local:8008"
+                - name: MAILU_IMAP_HOST
+                  value: "mailu-front.mailu.svc.cluster.local"
+                - name: MAILU_IMAP_TLS_NAME
+                  value: "mailu.{{ .Values.domain }}"
+                - name: TUWUNEL_ALERTBOT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: phase5-mail-secrets
+                      key: TUWUNEL_ALERTBOT_TOKEN
+                - name: PHASE5_USERS_JSON
+                  valueFrom:
+                    secretKeyRef:
+                      name: phase5-mail-secrets
+                      key: USERS_JSON
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - {name: work, mountPath: /work}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: work
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: phase5-mail
+description: Pipeline mail de la Phase 5 (Ollama) — CronJob qui propose des événements et des tâches à partir des mails. Valeurs fournies par l'Application parente (gitops/apps).
+type: application
+version: 1.0.0

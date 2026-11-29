@@ -1,0 +1,14 @@
+# Fournis par l'Application parente (gitops/apps/templates/phase5-mail.yaml) :
+# domaine de l'installation, dépôt et révision suivis par root. Le code du
+# pipeline (phase5/) est cloné à cette révision exacte au démarrage de
+# chaque exécution — pas d'image maison, comme le site d'aide.
+domain: ""
+repoURL: ""
+revision: ""
+
+# Livré suspendu : le pipeline a été regardé sur de vrais cycles, pas encore
+# laissé seul. Pour l'activer sur une installation :
+#   kubectl patch cronjob phase5-mail -n phase5-mail -p '{"spec":{"suspend":false}}'
+# (l'Application ignore ce champ : ArgoCD ne le remet pas à true).
+suspend: true
+schedule: "*/15 * * * *"
