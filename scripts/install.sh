@@ -272,6 +272,9 @@ else
   resolve_domain
   kubectl apply -f gitops/bootstrap/traefik-internal-svc.yaml
   sed "s/__DOMAIN__/$MYOWN_DOMAIN_VALUE/g" gitops/bootstrap/coredns-custom.yaml | kubectl apply -f -
+  # Sur une installation neuve, k3s crée CoreDNS quelques secondes après que
+  # le nœud est prêt : l'attendre avant de le redémarrer.
+  for _ in $(seq 1 60); do kubectl get deployment coredns -n kube-system >/dev/null 2>&1 && break; sleep 2; done
   kubectl rollout restart deployment coredns -n kube-system
   kubectl rollout status deployment coredns -n kube-system --timeout=120s
 
