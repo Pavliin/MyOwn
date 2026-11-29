@@ -18,7 +18,7 @@
 # Vaultwarden (reçoit les secrets générés à l'installation — modèle admin de
 # docs/installation-utilisateur.md). Décidé avec l'utilisateur le 2026-10-10.
 
-MYOWN_SERVICES_ORDER=(authentik vaultwarden tuwunel uptime-kuma nextcloud immich jellyfin livekit mailu ollama monitoring)
+MYOWN_SERVICES_ORDER=(authentik vaultwarden tuwunel uptime-kuma nextcloud immich jellyfin livekit mailu monitoring)
 
 declare -A SVC_LABEL=(
   [authentik]="Authentik — identité et connexion unique (SSO)"
@@ -30,7 +30,6 @@ declare -A SVC_LABEL=(
   [jellyfin]="Jellyfin — films et séries (requiert Nextcloud)"
   [livekit]="LiveKit — appels audio/vidéo (requiert Tuwunel)"
   [mailu]="Mailu — mail (niveau C + relais VPS)"
-  [ollama]="Ollama — IA locale"
   [monitoring]="Prometheus/Grafana — supervision admin"
 )
 
@@ -44,7 +43,6 @@ declare -A SVC_APPS=(
   [jellyfin]="jellyfin"
   [livekit]="livekit livekit-turn-cert-sync"
   [mailu]="mailu mailu-cert-sync"
-  [ollama]="ollama"
   [monitoring]="monitoring"
 )
 

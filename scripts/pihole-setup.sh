@@ -59,7 +59,7 @@ TZ_VALUE="${MYOWN_PIHOLE_TZ:-Europe/Paris}"
 UPSTREAMS="${MYOWN_PIHOLE_UPSTREAMS:-1.1.1.1;8.8.8.8}"
 if [ -z "${MYOWN_PIHOLE_LOCAL_HOSTS:-}" ]; then
   D="${MYOWN_DOMAIN:?Définissez MYOWN_DOMAIN (domaine de l’installation) ou MYOWN_PIHOLE_LOCAL_HOSTS.}"
-  MYOWN_PIHOLE_LOCAL_HOSTS="$(for s in aide authentik vaultwarden nextcloud immich tuwunel jellyfin livekit livekit-jwt status mailu uptime argocd grafana ollama; do printf '%s.%s ' "$s" "$D"; done)"
+  MYOWN_PIHOLE_LOCAL_HOSTS="$(for s in aide authentik vaultwarden nextcloud immich tuwunel jellyfin livekit livekit-jwt status mailu uptime argocd grafana; do printf '%s.%s ' "$s" "$D"; done)"
 fi
 LOCAL_HOSTS="${MYOWN_PIHOLE_LOCAL_HOSTS% }"
 
