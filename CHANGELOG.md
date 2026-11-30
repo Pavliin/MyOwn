@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.42](https://github.com/Pavliin/MyOwn/compare/v0.1.41...v0.1.42) (2026-11-30)
+
+### Correctifs
+
+* **certs:** wait for the consumer to serve the new certificate before judging ([36503e6](https://github.com/Pavliin/MyOwn/commit/36503e66eb65f268e430c5442f03a51782bec9b1))
+
+### Documentation
+
+* **alerts:** record the real announcement in the admin room ([9b8d7cf](https://github.com/Pavliin/MyOwn/commit/9b8d7cf6ed8bafa9075f04e8f3cda9f792223a7b))
 ## [0.1.41](https://github.com/Pavliin/MyOwn/compare/v0.1.40...v0.1.41) (2026-11-29)
 
 ### Fonctionnalités
