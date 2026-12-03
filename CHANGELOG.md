@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.45](https://github.com/Pavliin/MyOwn/compare/v0.1.44...v0.1.45) (2026-12-03)
+
+### Fonctionnalités
+
+* **authentik:** visible passkey login button under the username field ([d5465b9](https://github.com/Pavliin/MyOwn/commit/d5465b9713329b48e60ff0dc8c77164302357752))
+
+### Documentation
+
+* **passkeys:** production validation, Bitwarden provider and blueprint apply ([f5a7390](https://github.com/Pavliin/MyOwn/commit/f5a7390a1ef44860c6d9664d06593061c243c294))
 ## [0.1.44](https://github.com/Pavliin/MyOwn/compare/v0.1.43...v0.1.44) (2026-12-03)
 
 ### Fonctionnalités
