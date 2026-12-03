@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.43](https://github.com/Pavliin/MyOwn/compare/v0.1.42...v0.1.43) (2026-12-03)
+
+### Documentation
+
+* **noeud-ami:** real Raspberry Pi node, its pitfalls and the outside test ([7721894](https://github.com/Pavliin/MyOwn/commit/77218949612a8da2d7324fcd11446513e65162a9))
+* **noeud-ami:** step-by-step friend node guide on the help site ([6319705](https://github.com/Pavliin/MyOwn/commit/6319705adf4e906f354052200af54d498eab0765))
 ## [0.1.42](https://github.com/Pavliin/MyOwn/compare/v0.1.41...v0.1.42) (2026-11-30)
 
 ### Correctifs
