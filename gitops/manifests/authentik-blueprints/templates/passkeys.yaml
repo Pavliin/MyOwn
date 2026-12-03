@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-blueprint-passkeys
+data:
+  passkeys.yaml: |
+    version: 1
+    metadata:
+      name: Passkeys
+    entries:
+      # Connexion sans mot de passe par passkey (WebAuthn), en option : le
+      # mot de passe reste toujours possible. Authentik 2026.5 sait le faire
+      # dès l'écran d'identifiant (« conditional UI ») : le navigateur
+      # propose la passkey dans l'autoremplissage du champ identifiant, ou
+      # « utiliser un téléphone » (QR code + Bluetooth) sur un PC qui n'en a
+      # pas. Le flow de connexion par défaut gère déjà ce cas : une passkey
+      # validée à l'identification saute l'étape mot de passe et l'étape MFA
+      # (politiques du blueprint « Default - Authentication flow »).
+      #
+      # Les objets par défaut d'Authentik doivent exister avant d'être
+      # modifiés ici (ordre d'application quelconque sur une installation
+      # neuve, voir account-recovery.yaml).
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - Authentication flow
+          required: false
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - WebAuthn MFA setup flow
+          required: false
+      # Enregistrement : l'étape WebAuthn par défaut, celle que propose la
+      # page « Appareils MFA » des paramètres utilisateur. Une passkey sert
+      # ici de facteur unique, d'où deux exigences que l'étape par défaut
+      # laisse à « preferred » :
+      # - user_verification required : empreinte, visage ou code de
+      #   l'appareil à chaque usage, pas seulement la présence ;
+      # - resident_key_requirement required : identifiant stocké sur
+      #   l'appareil (« discoverable »), indispensable pour se connecter
+      #   sans avoir tapé son identifiant.
+      # Ni l'un ni l'autre n'est fixé par le blueprint par défaut : sa
+      # réapplication ne les remet pas à « preferred ». Ses libellés
+      # (friendly_name, titre du flow), eux, le sont : ils restent ceux
+      # d'Authentik.
+      - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+        identifiers:
+          name: default-authenticator-webauthn-setup
+        attrs:
+          user_verification: required
+          resident_key_requirement: required
+      # Vérification de la passkey à l'écran d'identifiant.
+      - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+        id: myown-passkey-validation
+        identifiers:
+          name: myown-passkey-validation
+        attrs:
+          device_classes: ["webauthn"]
+          webauthn_user_verification: required
+          not_configured_action: deny
+      # Mise à jour partielle : seul webauthn_stage change. user_fields est
+      # répété (mêmes valeurs que le blueprint par défaut) parce que le
+      # serializer le valide même en mise à jour partielle : sans lui, refus
+      # « When no user fields are selected, at least one source must be
+      # selected » (Authentik 2026.5.8, essayé le 2026-12-03).
+      - model: authentik_stages_identification.identificationstage
+        identifiers:
+          name: default-authentication-identification
+        attrs:
+          user_fields: ["email", "username"]
+          webauthn_stage: !KeyOf myown-passkey-validation

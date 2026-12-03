@@ -46,6 +46,37 @@ demandé pour une connexion normale, uniquement pour cette récupération.
     d'en avoir configuré un comme ci-dessus. Sans authentificateur, demandez
     un lien à l'administrateur.
 
+### Se connecter sans mot de passe (passkey, facultatif)
+
+Une **passkey** remplace la saisie du mot de passe par une validation sur
+votre téléphone : empreinte, visage ou code de déverrouillage. Elle ne
+fonctionne que sur la vraie adresse de MyOwn : un faux site ne peut pas
+l'utiliser. Votre mot de passe reste valable, gardez-le.
+
+1. Connectez-vous normalement, puis ouvrez la section **Authentificateurs**
+   de votre profil.
+2. Ajoutez un authentificateur **WebAuthn**. Votre téléphone (ou votre
+   ordinateur) vous propose d'enregistrer une passkey : acceptez et validez.
+   Pour un enregistrement depuis un ordinateur, choisissez « utiliser un
+   téléphone » et scannez le QR code.
+3. Où l'enregistrer : de préférence dans **Bitwarden** (l'application reliée
+   à Vaultwarden), si votre téléphone le propose. Sinon, le gestionnaire de
+   votre téléphone convient aussi.
+
+Pour vous connecter ensuite :
+
+- **Sur le téléphone** : touchez le champ identifiant, choisissez votre
+  passkey dans les suggestions, puis validez avec votre empreinte.
+- **Sur un ordinateur** : touchez le champ identifiant, choisissez
+  « utiliser un téléphone » (ou un libellé proche), puis scannez le QR code
+  avec le téléphone et validez. Le Bluetooth doit être activé sur les deux :
+  il sert à vérifier que le téléphone est à côté.
+
+!!! warning "Téléphone perdu ou changé"
+    Connectez-vous avec votre mot de passe, puis supprimez l'ancienne passkey
+    dans **Authentificateurs** et enregistrez-en une nouvelle. Si vous n'avez
+    plus accès à votre compte, prévenez l'administrateur.
+
 ## 🗂️ Nextcloud — fichiers, agenda, contacts
 
 **À quoi ça sert** : vos fichiers, votre calendrier, vos contacts, vos notes
