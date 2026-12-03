@@ -69,17 +69,25 @@ l'utiliser. Votre mot de passe reste valable, gardez-le.
    validez avec votre empreinte. Depuis un ordinateur, choisissez
    « utiliser un téléphone » et scannez le QR code.
 
-Pour vous connecter ensuite :
+Pour vous connecter ensuite, sur l'écran de connexion, cliquez sur
+**Utiliser une clé de sécurité** (sous le champ identifiant ; c'est le nom
+qu'Authentik donne aux passkeys). Ou, plus rapide, touchez le champ
+identifiant **sans rien taper** : la passkey apparaît dans les suggestions.
 
-- **Sur le téléphone** : touchez le champ identifiant **sans rien taper**,
-  choisissez votre passkey dans les suggestions, puis validez avec votre
-  empreinte. Si vous tapez votre identifiant et continuez, c'est la
-  connexion par mot de passe, comme avant.
-- **Sur un ordinateur** (selon le navigateur) : touchez le champ
-  identifiant sans rien taper, choisissez
-  « utiliser un téléphone » (ou un libellé proche), puis scannez le QR code
-  avec le téléphone et validez. Le Bluetooth doit être activé sur les deux :
-  il sert à vérifier que le téléphone est à côté.
+- **Sur le téléphone** : choisissez votre passkey, puis validez avec votre
+  empreinte.
+- **Sur un ordinateur avec l'extension Bitwarden** : l'extension propose
+  la passkey, sans téléphone ni QR code (Bitwarden peut demander son code
+  PIN ou votre mot de passe maître). En navigation privée, l'extension est
+  désactivée par défaut : autorisez-la dans les réglages de l'extension
+  (*Autoriser en navigation privée*).
+- **Sur un ordinateur sans l'extension** : choisissez « utiliser un
+  téléphone » (ou un libellé proche), scannez le QR code avec le téléphone
+  et validez. Le Bluetooth doit être activé sur les deux : il sert à
+  vérifier que le téléphone est à côté.
+
+Si vous tapez votre identifiant et continuez, c'est la connexion par mot de
+passe, comme avant.
 
 !!! warning "Téléphone perdu ou changé"
     Connectez-vous avec votre mot de passe, puis supprimez l'ancienne passkey

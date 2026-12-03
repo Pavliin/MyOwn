@@ -58,9 +58,41 @@ data:
           device_classes: ["webauthn"]
           webauthn_user_verification: required
           not_configured_action: deny
-      # Mise à jour partielle : seul webauthn_stage change. user_fields est
-      # répété (mêmes valeurs que le blueprint par défaut) parce que le
-      # serializer le valide même en mise à jour partielle : sans lui, refus
+      # Flow « passkey seule », lié sous le champ identifiant par le bouton
+      # « Utiliser une clé de sécurité » (libellé d'Authentik, non
+      # modifiable). L'autoremplissage ci-dessus suffit techniquement, mais il
+      # est discret : ce bouton rend l'option visible (demande de l'auteur,
+      # 2026-12-04). Sans utilisateur en attente, l'étape de validation
+      # demande une passkey « discoverable », en déduit l'utilisateur et
+      # marque la méthode auth_webauthn_pwl ; l'étape de connexion par défaut
+      # ouvre ensuite la session. Le bouton reprend la query string de la
+      # page (`next`), donc le retour vers le service qui a demandé la
+      # connexion (OIDC) est conservé.
+      - model: authentik_flows.flow
+        id: myown-passkey-login
+        identifiers:
+          slug: myown-passkey-login
+        attrs:
+          name: Connexion par passkey
+          title: Connexion par passkey
+          designation: authentication
+          authentication: none
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf myown-passkey-login
+          order: 10
+        attrs:
+          stage: !KeyOf myown-passkey-validation
+      - model: authentik_flows.flowstagebinding
+        identifiers:
+          target: !KeyOf myown-passkey-login
+          order: 100
+        attrs:
+          stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      # Mise à jour partielle : seuls webauthn_stage et passwordless_flow
+      # changent. user_fields est répété (mêmes valeurs que le blueprint par
+      # défaut) parce que le serializer le valide même en mise à jour
+      # partielle : sans lui, refus
       # « When no user fields are selected, at least one source must be
       # selected » (Authentik 2026.5.8, essayé le 2026-12-03).
       - model: authentik_stages_identification.identificationstage
@@ -69,3 +101,4 @@ data:
         attrs:
           user_fields: ["email", "username"]
           webauthn_stage: !KeyOf myown-passkey-validation
+          passwordless_flow: !KeyOf myown-passkey-login
