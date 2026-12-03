@@ -16,8 +16,9 @@ A personal self-hosted cloud project (files, photos, passwords, messaging, mail 
 - [`docs/manuel-installation.md`](docs/manuel-installation.md) — reproducible steps for a first install
 - [`docs/manuel-utilisateur.md`](docs/manuel-utilisateur.md) — family-facing: what each service is for and how to get started with it (production URLs, SSO-only, no credentials/commands)
 - [`docs/manuel-admin.md`](docs/manuel-admin.md) — admin-facing: enrolling a new user, and routine admin actions per service (credentials, `occ`/`sops` commands, admin panels)
+- [`docs/guide-noeud-ami.md`](docs/guide-noeud-ami.md) — admin-facing walkthrough for setting up a friend node (off-site backup copy): hardware, choosing the friend, prepare at home, test from outside, move; `manuel-admin.md` keeps the technical reference
 
-Both manuals (plus `docs/index.md`) are also built into a browsable site via MkDocs Material (`mkdocs.yml`), to be served by each installation at `aide.<domain>` (replacing the GitHub Pages publication, removed 2026-11-28) — the rest of `docs/` stays plain repo Markdown, not part of that site's nav.
+Both manuals and the friend-node guide (plus `docs/index.md`) are also built into a browsable site via MkDocs Material (`mkdocs.yml`), to be served by each installation at `aide.<domain>` (replacing the GitHub Pages publication, removed 2026-11-28) — the rest of `docs/` stays plain repo Markdown, not part of that site's nav.
 
 **`manuel-utilisateur.md` had drifted into a de facto technical/admin reference before this split (2026-08-25)** — dev-cluster `.local` URLs, `kubectl`/`occ`/`sops` commands, ArgoCD/Grafana access all used to live there, alongside the family-facing content. Deliberately kept out now: any credential, CLI command, admin panel URL, or debugging detail belongs in `manuel-admin.md` (routine admin actions) or `notes-techniques.md` (technical narrative, bugs, as-built reference) — never back in `manuel-utilisateur.md`, even for a "quick" addition.
 

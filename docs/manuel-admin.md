@@ -558,6 +558,8 @@ Une petite machine chez quelqu'un d'autre (Raspberry Pi 4 ou 5 en 64 bits, disqu
 - **Ce que peut ce serveur** : ajouter des snapshots, jamais en effacer ni en modifier (rest-server en mode *append-only*). Un serveur compromis ne peut pas détruire la copie. Contrepartie : rien n'est élagué là-bas, le disque de l'ami se remplit au rythme des changements.
 - **Isolation** : ce serveur refuse toute connexion ouverte depuis le tunnel, et le nœud ami n'y accepte que le port du rest-server.
 
+Pour une première mise en place (matériel, choix de l'ami, préparation à la maison, test, déménagement), suivre le [guide nœud ami](guide-noeud-ami.md). Cette section en est la référence technique.
+
 **Mise en place** :
 
 1. Sur le serveur : `sudo scripts/noeud-ami.sh brancher`. Le tunnel est créé et copié dans la sauvegarde des secrets, la copie nocturne est activée (valeur `noeudAmi.url` de root, Application `noeud-ami`). Le script écrit `~/myown-noeud-ami.conf`, qui contient la clé privée du nœud ami. Par défaut, le nœud ami appelle `<domaine>:51822` : prévoir la redirection 51822/udp sur la box, vers le serveur, pour toutes les IP sources. Si le domaine a aussi une adresse IPv6 (celle du serveur), le nœud la préfère quand il a lui-même de l'IPv6 : ce chemin ne passe pas par la redirection, et il marche aussi depuis le réseau local. Sans IPv6 côté serveur, un nœud ami sur le même réseau local doit utiliser `MYOWN_AMI_ENDPOINT=<IP locale du serveur>:51822`, car toutes les box ne renvoient pas l'UDP vers l'intérieur.

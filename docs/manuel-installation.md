@@ -437,4 +437,4 @@ sudo scripts/noeud-ami.sh brancher                      # sur le serveur
 sudo scripts/noeud-ami-installer.sh installer <conf> <dossier>   # sur le nœud ami
 ```
 
-Procédure complète, préparation du nœud à la maison avant de le déplacer, et suivi : `manuel-admin.md`, section « Nœud ami ».
+Mise en place pas à pas (matériel, choix de l'ami, préparation à la maison, test depuis l'extérieur, déménagement) : `guide-noeud-ami.md`, aussi publié sur le site d'aide. Référence technique et reprise après sinistre : `manuel-admin.md`, section « Nœud ami ».
