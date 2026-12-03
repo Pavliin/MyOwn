@@ -31,15 +31,46 @@ data:
       # The instant TOTP got enrolled, every normal login across every
       # SSO-integrated service (Vaultwarden, Nextcloud, Mailu, ...)
       # started demanding a code too — never the intent, TOTP was only
-      # ever meant to secure account recovery specifically. Removes
-      # that binding outright rather than reworking it, since nothing
-      # in this project currently wants mandatory 2FA on normal login.
+      # ever meant to secure account recovery specifically. Nothing in
+      # this project currently wants mandatory 2FA on normal login.
+      #
+      # Removing the binding (`state: absent`, 2026-08-24 to 2026-12-03) did
+      # not hold: account-recovery.yaml meta-applies « Default - Brand »,
+      # which itself meta-applies « Default - Authentication flow », which
+      # recreates this binding. Whichever of the two blueprints ran last
+      # won; found 2026-12-03 with the binding back on the dev cluster
+      # (passkeys.yaml meta-applies that default blueprint too). So the
+      # binding now stays, disabled by a policy that always fails, with
+      # policy_engine_mode « all ». The default blueprint sets neither
+      # attribute on this binding, so re-applying it leaves both in place,
+      # whatever the order.
       #
       # To reinstate MFA-on-login later (e.g. if the whole family ends
-      # up wanting it), recreate this FlowStageBinding — the stage
-      # itself (default-authentication-mfa-validation) isn't deleted.
+      # up wanting it), remove the policy binding below and set
+      # policy_engine_mode back to « any ».
+      - model: authentik_policies_expression.expressionpolicy
+        id: myown-login-mfa-disabled
+        identifiers:
+          name: myown-login-mfa-disabled
+        attrs:
+          expression: |
+            # Always skip the MFA stage of the shared login flow
+            # (login-mfa-optional.yaml explains why).
+            return False
       - model: authentik_flows.flowstagebinding
-        state: absent
+        id: myown-login-mfa-binding
         identifiers:
           target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+          stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
           order: 30
+        attrs:
+          policy_engine_mode: all
+      - model: authentik_policies.policybinding
+        identifiers:
+          policy: !KeyOf myown-login-mfa-disabled
+          target: !KeyOf myown-login-mfa-binding
+          order: 100
+        attrs:
+          negate: false
+          enabled: true
+          timeout: 30
