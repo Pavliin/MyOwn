@@ -177,7 +177,9 @@ s'était arrêtée.
   silencieux). Un lien admin-généré reste le seul recours pour un compte
   sans TOTP (voir `notes-techniques.md`).
 - **Passkeys** (blueprint `passkeys`) : connexion sans mot de passe,
-  facultative, à côté du mot de passe. L'utilisateur l'enregistre lui-même
+  facultative, à côté du mot de passe : par l'autoremplissage du champ
+  identifiant, ou par le bouton « Utiliser une clé de sécurité » (flow
+  `myown-passkey-login`). L'utilisateur l'enregistre lui-même
   (Paramètres → Appareils MFA → Inscrire → WebAuthn device). Pour une passkey perdue (téléphone volé,
   par exemple) : Répertoire → Utilisateurs → l'utilisateur → onglet des
   appareils MFA, supprimer l'appareil WebAuthn. Une passkey enregistrée
