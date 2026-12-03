@@ -178,7 +178,7 @@ s'était arrêtée.
   sans TOTP (voir `notes-techniques.md`).
 - **Passkeys** (blueprint `passkeys`) : connexion sans mot de passe,
   facultative, à côté du mot de passe. L'utilisateur l'enregistre lui-même
-  (Authentificateurs → WebAuthn). Pour une passkey perdue (téléphone volé,
+  (Paramètres → Appareils MFA → Inscrire → WebAuthn device). Pour une passkey perdue (téléphone volé,
   par exemple) : Répertoire → Utilisateurs → l'utilisateur → onglet des
   appareils MFA, supprimer l'appareil WebAuthn. Une passkey enregistrée
   avant ce blueprint (sans « resident key ») ne sert pas à la connexion
@@ -208,6 +208,17 @@ s'était arrêtée.
   kubectl patch application root -n argocd --type merge \
     -p '{"spec":{"source":{"targetRevision":"vX.Y.Z"}}}'
   argocd app sync root
+  ```
+
+  **Si la release modifie un blueprint Authentik** (fichiers de
+  `gitops/manifests/authentik-blueprints/`), ne pas attendre : Authentik ne
+  le réapplique qu'au prochain passage de sa tâche de découverte, pas au
+  redémarrage du worker. L'appliquer à la main, chemin relatif à
+  `/blueprints` :
+
+  ```bash
+  kubectl -n authentik exec deploy/authentik-worker -- \
+    ak apply_blueprint mounted/cm-authentik-blueprint-<nom>/<nom>.yaml
   ```
 
 - Ne jamais réactiver `selfHeal` sur une `Application` après un test en

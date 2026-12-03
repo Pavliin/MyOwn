@@ -30,9 +30,9 @@ Un authentificateur permet de récupérer votre compte vous-même en cas de mot
 de passe oublié, sans passer par l'administrateur — il ne vous sera **jamais**
 demandé pour une connexion normale, uniquement pour cette récupération.
 
-1. Depuis votre profil (menu en haut à droite), ouvrez la section
-   **Authentificateurs**.
-2. Ajoutez un authentificateur **TOTP** et scannez le QR code affiché avec
+1. Ouvrez les **paramètres** de votre compte (engrenage en haut à droite),
+   onglet **Appareils MFA** (*MFA Devices* si l'interface est en anglais).
+2. Cliquez sur **Inscrire** (*Enroll*) et choisissez **TOTP Device** et scannez le QR code affiché avec
    une application comme Google Authenticator, Aegis ou Ente Auth.
 3. Saisissez le code à 6 chiffres affiché pour confirmer.
 
@@ -53,28 +53,37 @@ votre téléphone : empreinte, visage ou code de déverrouillage. Elle ne
 fonctionne que sur la vraie adresse de MyOwn : un faux site ne peut pas
 l'utiliser. Votre mot de passe reste valable, gardez-le.
 
-1. Connectez-vous normalement, puis ouvrez la section **Authentificateurs**
-   de votre profil.
-2. Ajoutez un authentificateur **WebAuthn**. Votre téléphone (ou votre
-   ordinateur) vous propose d'enregistrer une passkey : acceptez et validez.
-   Pour un enregistrement depuis un ordinateur, choisissez « utiliser un
-   téléphone » et scannez le QR code.
-3. Où l'enregistrer : de préférence dans **Bitwarden** (l'application reliée
-   à Vaultwarden), si votre téléphone le propose. Sinon, le gestionnaire de
-   votre téléphone convient aussi.
+1. **D'abord, choisissez où la passkey sera rangée.** Sans réglage, le
+   téléphone la range dans son propre gestionnaire (Google ou Apple), sans
+   vous le demander. Pour la garder chez vous, dans **Bitwarden**
+   (l'application reliée à Vaultwarden), activez-le comme fournisseur :
+    - **Android 14 ou plus récent** : Paramètres → *Mots de passe, clés
+      d'accès et comptes* (le libellé varie selon la marque) → choisir
+      **Bitwarden** comme service préféré ;
+    - **iPhone (iOS 17 ou plus récent)** : Réglages → Général →
+      *Remplissage automatique et mots de passe* → activer **Bitwarden**.
+2. Connectez-vous normalement, puis ouvrez les **paramètres** de votre
+   compte (engrenage en haut à droite), onglet **Appareils MFA**.
+3. Cliquez sur **Inscrire** (*Enroll*) et choisissez **WebAuthn device**.
+   Le téléphone propose d'enregistrer la passkey : choisissez Bitwarden et
+   validez avec votre empreinte. Depuis un ordinateur, choisissez
+   « utiliser un téléphone » et scannez le QR code.
 
 Pour vous connecter ensuite :
 
-- **Sur le téléphone** : touchez le champ identifiant, choisissez votre
-  passkey dans les suggestions, puis validez avec votre empreinte.
-- **Sur un ordinateur** : touchez le champ identifiant, choisissez
+- **Sur le téléphone** : touchez le champ identifiant **sans rien taper**,
+  choisissez votre passkey dans les suggestions, puis validez avec votre
+  empreinte. Si vous tapez votre identifiant et continuez, c'est la
+  connexion par mot de passe, comme avant.
+- **Sur un ordinateur** (selon le navigateur) : touchez le champ
+  identifiant sans rien taper, choisissez
   « utiliser un téléphone » (ou un libellé proche), puis scannez le QR code
   avec le téléphone et validez. Le Bluetooth doit être activé sur les deux :
   il sert à vérifier que le téléphone est à côté.
 
 !!! warning "Téléphone perdu ou changé"
     Connectez-vous avec votre mot de passe, puis supprimez l'ancienne passkey
-    dans **Authentificateurs** et enregistrez-en une nouvelle. Si vous n'avez
+    dans **Appareils MFA** et enregistrez-en une nouvelle. Si vous n'avez
     plus accès à votre compte, prévenez l'administrateur.
 
 ## 🗂️ Nextcloud — fichiers, agenda, contacts
