@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.44](https://github.com/Pavliin/MyOwn/compare/v0.1.43...v0.1.44) (2026-12-03)
+
+### Fonctionnalités
+
+* **authentik:** optional passwordless login with passkeys ([489b445](https://github.com/Pavliin/MyOwn/commit/489b44511d27416bb5221f086394d795badc4e57))
+
+### Correctifs
+
+* **authentik:** keep login MFA disabled when default blueprints re-apply ([f30e55c](https://github.com/Pavliin/MyOwn/commit/f30e55c382e2d4c32811cbc0a92579ee0e1c0dff))
 ## [0.1.43](https://github.com/Pavliin/MyOwn/compare/v0.1.42...v0.1.43) (2026-12-03)
 
 ### Documentation
