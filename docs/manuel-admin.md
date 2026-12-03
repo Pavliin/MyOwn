@@ -176,6 +176,18 @@ s'était arrêtée.
   refuse délibérément (`not_configured_action: deny`, pas de contournement
   silencieux). Un lien admin-généré reste le seul recours pour un compte
   sans TOTP (voir `notes-techniques.md`).
+- **Passkeys** (blueprint `passkeys`) : connexion sans mot de passe,
+  facultative, à côté du mot de passe. L'utilisateur l'enregistre lui-même
+  (Authentificateurs → WebAuthn). Pour une passkey perdue (téléphone volé,
+  par exemple) : Répertoire → Utilisateurs → l'utilisateur → onglet des
+  appareils MFA, supprimer l'appareil WebAuthn. Une passkey enregistrée
+  avant ce blueprint (sans « resident key ») ne sert pas à la connexion
+  sans identifiant : la supprimer et la refaire.
+- **Aucune double authentification à la connexion** : l'étape MFA du flow de
+  connexion reste liée mais désactivée par la politique
+  `myown-login-mfa-disabled` (blueprint `login-mfa-optional`). Ne pas
+  supprimer la liaison à la main : un blueprint par défaut d'Authentik peut
+  la recréer sans la politique.
 
 ## ArgoCD — déploiement GitOps
 
