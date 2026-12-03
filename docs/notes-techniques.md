@@ -1628,3 +1628,28 @@ Quad9 refuse toute requête venant de France (`REFUSED`, EDE 18 « Service unava
 **Rechargement de `front` constaté** : le Secret mis à jour est monté dans le pod, le `certwatcher.py` de Mailu recharge nginx (`SIGHUP` journalisé), et le certificat servi sur 993 est le nouveau. Mais pas immédiatement : un contrôle fait une à deux minutes après la publication (par un autre job) a crié au loup (« `front` sert un autre certificat que le Secret »). Le contrôle attend désormais jusqu'à 2 min 30 s que le certificat servi rattrape celui du Secret avant de conclure à un échec (code 3), y compris juste après sa propre publication, ce qui le rend vérifiant dans le même passage au lieu du lendemain.
 
 **Pas encore vu en vrai** : un renouvellement du wildcard du serveur suivi de sa publication (vers le 20 décembre) ; le dev, lui, tourne encore avec l'ancien CronJob tant que son `root` (synchronisation manuelle) n'a pas été resynchronisé.
+
+## Nœud ami réel : Raspberry Pi 4, première copie et test depuis l'extérieur (2026-12-03)
+
+**Ce qui est en place** : un Raspberry Pi 4 (Raspberry Pi OS Lite 64 bits, Debian 13) avec un disque USB 2,5" alimenté par le Pi, préparé à la maison, puis testé comme s'il était chez l'ami. Il ne reste qu'à le déplacer.
+
+- **Première copie** : les 8 dépôts du serveur (environ 140 Go) copiés et vérifiés (`restic check`) en 48 min par le réseau local filaire, soit environ 50 Mo/s. Lancée par `noeud-ami.sh copier` dans une unité `systemd-run`, pour ne pas dépendre de la session SSH.
+- **Disque** : une partition ext4, montée par UUID dans `/etc/fstab` avec `nofail,x-systemd.device-timeout=30s`, pour que le Pi démarre même sans le disque. 2 Go écrits à environ 70 Mo/s, sans alerte de sous-tension (`vcgencmd get_throttled` à `0x0`) : l'alimentation officielle suffit pour ce disque.
+- **Accès** : SSH par clé seulement (`PasswordAuthentication no` dans `/etc/ssh/sshd_config.d/`), `sudo` sans mot de passe pour l'utilisateur. Sans la clé, personne n'entre.
+
+**Pièges rencontrés en préparant le Pi** :
+
+- **Raspberry Pi Imager 1.8.5 (paquet apt d'Ubuntu) n'applique pas la personnalisation.** Nom d'hôte, utilisateur et clé SSH sont saisis, mais la clé USB ressort identique à l'image : `user-data` reste le modèle tout en commentaires, sans `firstrun.sh` ni rien dans `cmdline.txt`. Raspberry Pi OS se configure maintenant au premier démarrage par cloud-init (`user-data` sur la partition `bootfs`), ce que cette ancienne version ne sait pas écrire. Contournements : prendre l'Imager récent (AppImage du site de Raspberry Pi) lancé sans `sudo`, ou écrire soi-même un `user-data` `#cloud-config` (`hostname`, `users` avec `ssh_authorized_keys`, `ssh_pwauth: false`) et un fichier vide `ssh`. Dans tous les cas, ouvrir `user-data` avant le premier démarrage pour vérifier qu'il contient bien les réglages.
+- **Une clé USB trop lente envoie le Pi en mode de secours.** Le système démarrait, agrandissait sa partition, puis tombait en *emergency mode*, avec le compte root verrouillé (pas de shell). C'était une clé « de marque » à contrôleur générique (`058f:6387`) : `f3probe` confirme la capacité réelle, mais elle n'a aucun cache et met jusqu'à une dizaine de secondes par écriture du système de fichiers. Systemd dépasse ses délais de montage. Sur un PC, le symptôme est le même : un simple `sed` sur `cmdline.txt` reste plusieurs minutes en état `D`. La microSD d'origine a fonctionné du premier coup. Deux fausses pistes écartées en route :
+  - la table GPT de secours laissée en fin de clé par un ancien installeur Ubuntu (effacée par `wipefs` et un dernier Mo remis à zéro, sans effet) ;
+  - la personnalisation manquante, qui n'empêche pas de démarrer.
+- **Lire la cause d'un mode de secours quand root est verrouillé** : ajouter `systemd.setenv=SYSTEMD_SULOGIN_FORCE=1` à `cmdline.txt` donne un shell root sans mot de passe au clavier du Pi. C'est à retirer dès le diagnostic fait.
+- **Wi-Fi** : un nom de réseau est sensible à la casse. `nmcli device wifi list` affiche les noms exacts.
+
+**Test du chemin réel, depuis l'extérieur** : le Pi sort par le partage de connexion 4G/5G d'un téléphone (câble Ethernet débranché), comme il le ferait de chez l'ami. Constats :
+
+- **Le domaine se résout aussi en IPv6** (l'adresse publique du serveur lui-même), et WireGuard la préfère quand le Pi a de l'IPv6. Ce chemin ne passe par aucune redirection de la box et fonctionnait d'emblée depuis l'extérieur, le pare-feu IPv6 de la box laissant passer l'UDP vers le serveur. À la maison, il joint le serveur directement par le réseau local : avec `<domaine>:51822` comme adresse, le nœud fonctionne donc aussi avant son départ, sans IP locale ni dépendance au renvoi de l'UDP par la box (*hairpin*).
+- **La redirection UDP 51822 en IPv4** est le chemin de secours, pour un ami sans IPv6. Pour la tester, on force l'IPv4 publique de la box comme `Endpoint` sur le nœud. Rien n'arrivait : un champ « IP source » de la règle de la box était mal rempli. Une fois corrigé, le serveur a vu le nœud arriver depuis l'adresse de l'opérateur mobile (`wg show wg-ami endpoints`), et `curl http://10.100.2.2:8000/` répondait par le tunnel (`405` : la racine du rest-server, réponse normale).
+- **Pour isoler la box du nœud**, une machine extérieure (le VPS du relais mail) envoie un paquet UDP (`echo t > /dev/udp/<IP publique>/51822`), et `tcpdump -n -i any udp port 51822` sur le serveur montre s'il arrive. Le même test en TCP 443 et en IPv6 situe la panne en quelques secondes, sans toucher au nœud ami.
+
+**Pas encore fait** : le déplacement chez l'ami et une première copie nocturne depuis là-bas. La reprise des services à base Postgres depuis un dépôt rapatrié n'est toujours pas scriptée (section du 2026-11-29).
