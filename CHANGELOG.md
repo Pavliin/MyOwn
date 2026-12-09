@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.46](https://github.com/Pavliin/MyOwn/compare/v0.1.45...v0.1.46) (2026-12-09)
+
+### Fonctionnalités
+
+* **authentik:** restrict every application to myown-famille and myown-admins ([d96ec3d](https://github.com/Pavliin/MyOwn/commit/d96ec3dcd16bb0a2288a853d65cfa4be1bc58c56))
+
+### Correctifs
+
+* **authentik:** never skip TOTP in self-service account recovery ([aeaacac](https://github.com/Pavliin/MyOwn/commit/aeaacaca1271e940f4957cf6a05565aa471ce5b8))
+
+### Documentation
+
+* **manuel:** authenticator required for recovery, Aegis tutorial with screenshots ([b80e284](https://github.com/Pavliin/MyOwn/commit/b80e284b13fb6bd19aa47bdab8bb80c77e041c67))
 ## [0.1.45](https://github.com/Pavliin/MyOwn/compare/v0.1.44...v0.1.45) (2026-12-03)
 
 ### Fonctionnalités
