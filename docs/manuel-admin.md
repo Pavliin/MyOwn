@@ -241,6 +241,25 @@ s'était arrêtée.
     ak apply_blueprint mounted/cm-authentik-blueprint-<nom>/<nom>.yaml
   ```
 
+  **Attendre que le fichier monté soit à jour.** Le worker reçoit le nouveau
+  ConfigMap avec un délai (jusqu'à une ou deux minutes après la
+  synchronisation). Pendant ce temps, `ak apply_blueprint` réapplique
+  **l'ancien** contenu, sans aucune erreur, et peut annuler un correctif
+  fait à chaud (2026-12-09 : au déploiement de `v0.1.46`, un premier
+  passage trop tôt aurait pu remettre `re_evaluate_policies: true` sur le
+  flow de récupération). Vérifier d'abord une ligne propre à la nouvelle
+  version dans le fichier monté, puis appliquer :
+
+  ```bash
+  kubectl -n authentik exec deploy/authentik-worker -- \
+    grep -c '<texte ajouté par la release>' \
+    /blueprints/mounted/cm-authentik-blueprint-<nom>/<nom>.yaml
+  ```
+
+  `0` : le fichier n'est pas encore à jour, attendre et recommencer. La date
+  du dossier `..data` (`ls -la` sur ce même répertoire) montre aussi la
+  dernière mise à jour.
+
 - Ne jamais réactiver `selfHeal` sur une `Application` après un test en
   direct sans que la correction testée soit dans le tag suivi par `root` :
   ArgoCD réécraserait silencieusement le correctif en affichant toujours
