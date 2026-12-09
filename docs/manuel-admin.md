@@ -198,7 +198,7 @@ s'était arrêtée.
   facultative, à côté du mot de passe : par l'autoremplissage du champ
   identifiant, ou par le bouton « Utiliser une clé de sécurité » (flow
   `myown-passkey-login`). L'utilisateur l'enregistre lui-même
-  (Paramètres → Appareils MFA → Inscrire → WebAuthn device). Pour une passkey perdue (téléphone volé,
+  (Paramètres → Identifiants → Appareils de MFA → S'inscrire → WebAuthn device). Pour une passkey perdue (téléphone volé,
   par exemple) : Répertoire → Utilisateurs → l'utilisateur → onglet des
   appareils MFA, supprimer l'appareil WebAuthn. Une passkey enregistrée
   avant ce blueprint (sans « resident key ») ne sert pas à la connexion

@@ -24,27 +24,112 @@ créez un compte séparé nulle part ailleurs.
 3. Une fois connecté, vous pouvez retrouver vos informations de profil dans
    le menu en haut à droite.
 
-### Ajouter un authentificateur (recommandé)
+### Ajouter un authentificateur (obligatoire)
 
-Un authentificateur permet de récupérer votre compte vous-même en cas de mot
-de passe oublié, sans passer par l'administrateur — il ne vous sera **jamais**
-demandé pour une connexion normale, uniquement pour cette récupération.
+Un **authentificateur** est une application de votre téléphone qui affiche un
+code à 6 chiffres, renouvelé toutes les 30 secondes. C'est **le seul moyen de
+récupérer votre compte vous-même** si vous oubliez votre mot de passe :
+l'écran « Mot de passe oublié ? » vous demande ce code avant de vous laisser
+en choisir un nouveau. Sans authentificateur, personne ne peut réinitialiser
+votre mot de passe à votre place depuis cet écran, et vous devrez passer par
+l'administrateur. **Configurez-le dès votre première connexion.**
 
-1. Ouvrez les **paramètres** de votre compte (engrenage en haut à droite),
-   onglet **Appareils MFA** (*MFA Devices* si l'interface est en anglais).
-2. Cliquez sur **Inscrire** (*Enroll*) et choisissez **TOTP Device** et scannez le QR code affiché avec
-   une application comme Google Authenticator, Aegis ou Ente Auth.
-3. Saisissez le code à 6 chiffres affiché pour confirmer.
+Le code ne vous est **jamais** demandé pour une connexion normale :
+uniquement pour cette récupération.
+
+#### Quelle application ?
+
+| Votre téléphone | Application conseillée | Où la trouver |
+|---|---|---|
+| Android | **Aegis Authenticator** | Google Play ou F-Droid |
+| iPhone | **Ente Auth** (Aegis n'existe pas sur iPhone) | App Store |
+
+Les deux sont libres, gratuites, sans publicité, et gardent vos codes
+chiffrés sur le téléphone. Ente Auth existe aussi sur Android, si vous
+préférez la même application que le reste de la famille. Google
+Authenticator ou Microsoft Authenticator fonctionnent aussi, mais les deux
+premières ne dépendent d'aucun grand groupe.
+
+#### Étape 1 : installer et préparer l'application
+
+1. Installez **Aegis Authenticator** (ou Ente Auth sur iPhone).
+2. Au premier lancement, Aegis propose de protéger vos codes : choisissez
+   **un mot de passe** (et, si vous le souhaitez, le déverrouillage par
+   empreinte). Notez ce mot de passe dans votre coffre Vaultwarden : sans
+   lui, Aegis ne pourra pas rouvrir ses codes.
+3. Activez les **sauvegardes automatiques** d'Aegis (Paramètres →
+   Sauvegardes) : en cas de changement de téléphone, elles vous évitent de
+   tout refaire.
 
 !!! example "Capture à venir"
-    Écran d'ajout d'un authentificateur TOTP.
+    Premier lancement d'Aegis et écran des sauvegardes.
 
-!!! note "Mot de passe oublié"
-    Depuis l'écran de connexion, **Mot de passe oublié ?** vous identifie
-    (nom d'utilisateur ou email) puis vous demande un code de votre
-    authentificateur avant de choisir un nouveau mot de passe — à condition
-    d'en avoir configuré un comme ci-dessus. Sans authentificateur, demandez
-    un lien à l'administrateur.
+#### Étape 2 : demander un QR code à votre compte MyOwn
+
+Sur un ordinateur de préférence (le QR code se scanne avec le téléphone) :
+
+1. Connectez-vous à `https://authentik.<domaine>`, puis ouvrez les
+   **paramètres** (engrenage en haut à droite).
+2. Onglet **Identifiants**, section **Appareils de MFA** : cliquez sur
+   **S'inscrire**, puis choisissez **TOTP Device**.
+
+![Paramètres du compte, onglet Identifiants, menu « S'inscrire » ouvert sur « TOTP Device »](images/totp/01-identifiants.jpg){ width="640" }
+
+#### Étape 3 : scanner le QR code avec le téléphone
+
+1. Un QR code s'affiche à l'écran (flouté sur la capture ci-dessous : le
+   vôtre est unique, ne le montrez à personne).
+2. Dans Aegis, touchez le bouton **+** en bas à droite, puis **Scanner un
+   code QR**, et visez l'écran. Une ligne apparaît dans Aegis, avec un code
+   à 6 chiffres qui change toutes les 30 secondes.
+3. Recopiez ce code dans le champ **Code TOTP**, sous le QR code, puis
+   **Continuer**.
+
+![Écran d'ajout : QR code (flouté ici) et champ « Code TOTP »](images/totp/02-qr-code.jpg){ width="640" }
+
+!!! example "Capture à venir"
+    Ajout du code dans Aegis (bouton +, « Scanner un code QR »).
+
+!!! tip "Pas de second appareil sous la main ?"
+    Sur le téléphone seul, le bouton **Copy Secret** copie la clé en texte :
+    dans Aegis, **+** puis **Saisir manuellement**, et collez-la dans le
+    champ « Secret ».
+
+#### Étape 4 : vérifier
+
+De retour dans les paramètres, la ligne **TOTP Authenticator** apparaît dans
+**Appareils de MFA**. C'est terminé.
+
+![Liste des appareils de MFA avec la ligne « TOTP Authenticator »](images/totp/03-appareil-ajoute.jpg){ width="640" }
+
+!!! warning "Téléphone perdu ou changé"
+    Le code vit dans votre téléphone. Si vous le perdez sans sauvegarde
+    Aegis, demandez un lien de récupération à l'administrateur, puis
+    refaites ce tutoriel. Après un changement de téléphone, restaurez la
+    sauvegarde Aegis, ou supprimez l'ancienne ligne dans **Appareils de MFA**
+    et recommencez à l'étape 2.
+
+### Mot de passe oublié
+
+1. Sur l'écran de connexion, saisissez votre identifiant, puis cliquez sur
+   **Mot de passe oublié ?** sous le champ du mot de passe.
+
+    ![Écran du mot de passe, lien « Mot de passe oublié ? » encadré](images/totp/04-mot-de-passe-oublie.jpg){ width="420" }
+
+2. Saisissez votre identifiant ou votre adresse email, puis **Continuer**.
+3. Ouvrez Aegis et recopiez le code à 6 chiffres de la ligne MyOwn dans
+   **Code d'authentification**.
+
+    ![Récupération de compte : champ « Code d'authentification »](images/totp/05-code-recuperation.jpg){ width="420" }
+
+4. Choisissez votre nouveau mot de passe (deux fois), puis **Continuer**.
+   Pensez à le mettre à jour dans votre coffre Vaultwarden.
+
+    ![Récupération de compte : nouveau mot de passe, saisi deux fois](images/totp/06-nouveau-mot-de-passe.jpg){ width="420" }
+
+Si l'écran affiche **« La requête a été refusée »** à la place du code,
+aucun authentificateur n'est configuré sur ce compte : demandez un lien à
+l'administrateur.
 
 ### Se connecter sans mot de passe (passkey, facultatif)
 
@@ -63,8 +148,8 @@ l'utiliser. Votre mot de passe reste valable, gardez-le.
     - **iPhone (iOS 17 ou plus récent)** : Réglages → Général →
       *Remplissage automatique et mots de passe* → activer **Bitwarden**.
 2. Connectez-vous normalement, puis ouvrez les **paramètres** de votre
-   compte (engrenage en haut à droite), onglet **Appareils MFA**.
-3. Cliquez sur **Inscrire** (*Enroll*) et choisissez **WebAuthn device**.
+   compte (engrenage en haut à droite), onglet **Identifiants**, section **Appareils de MFA**.
+3. Cliquez sur **S'inscrire** et choisissez **WebAuthn device**.
    Le téléphone propose d'enregistrer la passkey : choisissez Bitwarden et
    validez avec votre empreinte. Depuis un ordinateur, choisissez
    « utiliser un téléphone » et scannez le QR code.
@@ -91,7 +176,7 @@ passe, comme avant.
 
 !!! warning "Téléphone perdu ou changé"
     Connectez-vous avec votre mot de passe, puis supprimez l'ancienne passkey
-    dans **Appareils MFA** et enregistrez-en une nouvelle. Si vous n'avez
+    dans **Appareils de MFA** et enregistrez-en une nouvelle. Si vous n'avez
     plus accès à votre compte, prévenez l'administrateur.
 
 ## 🗂️ Nextcloud — fichiers, agenda, contacts
