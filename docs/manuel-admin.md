@@ -54,7 +54,12 @@ des services — l'administration d'Uptime Kuma n'y est pas accessible.
    manipulation admin en plus (voir Mailu ci-dessous). **Username : un seul
    mot, sans espace** (ex. `prenomnom`, pas `Prénom Nom`) — sert tel quel
    d'identifiant Tuwunel/LiveKit à la première connexion SSO, voir la section
-   Tuwunel ci-dessous si ce point est raté.
+   Tuwunel ci-dessous si ce point est raté. **Groupe : `myown-famille`**
+   (onglet Groupes du compte → Ajouter à un groupe existant). Sans lui, la
+   personne se connecte à Authentik mais chaque service lui répond « Accès
+   refusé » : seuls `myown-famille` et `myown-admins` ouvrent les
+   applications. À ne pas confondre avec le groupe `famille` de Nextcloud
+   (étape 4).
 2. Générer un **lien de récupération** pour ce compte (jamais choisir le mot
    de passe à sa place) et le transmettre à la personne.
 3. Elle définit son propre mot de passe via ce lien, puis se connecte en SSO
@@ -179,7 +184,8 @@ s'était arrêtée.
 - **Comptes créés par erreur par la récupération** (faille corrigée le
   2026-12-09, voir `notes-techniques.md`) : un compte sans groupe dont
   l'email n'est pas une adresse (ou n'est pas celle de la personne), créé
-  via `myown-recovery-flow`, est un doublon. Avant de le désactiver,
+  via `myown-recovery-flow`, est un doublon. Hors de `myown-famille`, il
+  n'ouvre plus aucun service. Avant de le désactiver,
   vérifier ce que la personne y a mis (Nextcloud crée un compte à part au
   premier passage), le récupérer, puis lui envoyer un lien de récupération
   pour son vrai compte et lui rappeler son identifiant (l'email `@<domaine>`

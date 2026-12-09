@@ -39,4 +39,5 @@ data:
           name: Vaultwarden
           provider: !KeyOf vaultwarden-provider
           open_in_new_tab: false
+      {{- include "myown.familyAccess" "vaultwarden" | nindent 6 }}
 {{- end }}
