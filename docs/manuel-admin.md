@@ -176,6 +176,18 @@ s'était arrêtée.
   refuse délibérément (`not_configured_action: deny`, pas de contournement
   silencieux). Un lien admin-généré reste le seul recours pour un compte
   sans TOTP (voir `notes-techniques.md`).
+- **Comptes créés par erreur par la récupération** (faille corrigée le
+  2026-12-09, voir `notes-techniques.md`) : un compte sans groupe dont
+  l'email n'est pas une adresse (ou n'est pas celle de la personne), créé
+  via `myown-recovery-flow`, est un doublon. Avant de le désactiver,
+  vérifier ce que la personne y a mis (Nextcloud crée un compte à part au
+  premier passage), le récupérer, puis lui envoyer un lien de récupération
+  pour son vrai compte et lui rappeler son identifiant (l'email `@<domaine>`
+  fonctionne aussi à l'écran de connexion).
+- **Modifier un flow à chaud** (`ak shell`) : le plan calculé est en cache.
+  Pour un visiteur non connecté, supprimer la clé
+  `goauthentik.io/flows/planner/<pk du flow>#None`, sinon l'ancien plan
+  continue de servir jusqu'à son expiration.
 - **Passkeys** (blueprint `passkeys`) : connexion sans mot de passe,
   facultative, à côté du mot de passe : par l'autoremplissage du champ
   identifiant, ou par le bouton « Utiliser une clé de sécurité » (flow

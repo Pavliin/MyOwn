@@ -105,8 +105,10 @@ data:
           order: 0
         attrs:
           stage: !KeyOf myown-recovery-identification
+          # Decided once, when the plan is built — never re-evaluated
+          # (see the MFA binding below for why this matters).
           evaluate_on_plan: true
-          re_evaluate_policies: true
+          re_evaluate_policies: false
           policy_engine_mode: any
       - model: authentik_flows.flowstagebinding
         id: myown-recovery-binding-mfa
@@ -116,7 +118,15 @@ data:
         attrs:
           stage: !KeyOf myown-recovery-mfa-validation
           evaluate_on_plan: true
-          re_evaluate_policies: true
+          # MUST stay false. With true (2026-08-24 → 2026-12-09), the skip
+          # policy was evaluated again right before this stage — after the
+          # identification stage had set pending_user — so it always
+          # returned False and TOTP was always skipped: anyone could reset
+          # any account's password by typing its username. Worse, with
+          # pretend_user_exists an unknown username yields an unsaved fake
+          # user, which UserWriteStage then saved as a brand-new account
+          # (never_create only checks that a pending_user exists).
+          re_evaluate_policies: false
           policy_engine_mode: any
       - model: authentik_flows.flowstagebinding
         identifiers:
