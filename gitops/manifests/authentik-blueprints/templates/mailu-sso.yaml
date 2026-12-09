@@ -75,4 +75,5 @@ data:
       # for this provider's browser-facing login redirect to resolve to
       # https://authentik.{{ .Values.domain }} instead of the http://localhost
       # default — a real bug found live before this blueprint was written).
+      {{- include "myown.familyAccess" "mailu" | nindent 6 }}
 {{- end }}
