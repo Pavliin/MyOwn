@@ -473,7 +473,7 @@ python3 scripts/lib/cluster-secrets.py ensure --apps "$(paste -sd, <<<"$WANTED")
 python3 scripts/lib/cluster-secrets.py protect
 
 svc_apply "$WANTED" "$DOMAIN_APPS"
-[ "$TARGET" = k3s ] && svc_kick_cert_sync "$WANTED"
+svc_kick_cert_sync "$WANTED"
 python3 scripts/lib/cluster-secrets.py release >/dev/null
 
 if grep -qx jellyfin <<<"$WANTED"; then
