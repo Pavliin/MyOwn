@@ -165,7 +165,7 @@ Contournement à retirer dès que k3s embarque un containerd corrigé — détai
 
 k3s embarque Traefik par défaut (contrairement à k3d qui ne fournit qu'un load balancer nu) — inutile de le déployer via GitOps. Le Service Traefik généré par le Helm-controller de k3s écoute déjà nativement sur 80/443 (couvre le port 443 littéral requis par LiveKit/MatrixRTC, section 4 — rien à faire pour ça).
 
-Le Service interne de Traefik et la réécriture CoreDNS sont hors GitOps, appliqués par l'installeur — à la main, en remplaçant le domaine dans le gabarit CoreDNS :
+Le Service interne de Traefik et la réécriture CoreDNS sont hors GitOps, appliqués par l'installeur (CoreDNS après le choix des services, réduit aux noms des services choisis) — à la main, en remplaçant le domaine dans le gabarit CoreDNS, qui garde tous les noms :
 
 ```bash
 kubectl apply -f gitops/bootstrap/traefik-internal-svc.yaml

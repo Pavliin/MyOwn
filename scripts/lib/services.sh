@@ -46,6 +46,22 @@ declare -A SVC_APPS=(
   [monitoring]="monitoring"
 )
 
+# Noms d'hôte <nom>.<domaine> propres à chaque service, pour la réécriture
+# CoreDNS (svc_coredns_override). Un nom absent d'ici (aide, argocd) appartient
+# à l'infrastructure toujours déployée et reste toujours résolu.
+declare -A SVC_HOSTS=(
+  [authentik]="authentik"
+  [vaultwarden]="vaultwarden"
+  [tuwunel]="tuwunel"
+  [uptime-kuma]="status uptime"
+  [nextcloud]="nextcloud"
+  [immich]="immich"
+  [jellyfin]="jellyfin"
+  [livekit]="livekit livekit-jwt"
+  [mailu]="mailu"
+  [monitoring]="grafana"
+)
+
 declare -A SVC_DEPS=(
   [jellyfin]="nextcloud"
   [livekit]="tuwunel"
@@ -155,6 +171,23 @@ svc_domain_apps_installed() {
   # encore a bien un vrai domaine, et passe à dyndns à la relance.
   grep -qx gandi-dyndns <<<"$apps" && ! grep -qx dyndns <<<"$apps" && echo dyndns
   return 0
+}
+
+# Gabarit gitops/bootstrap/coredns-custom.yaml (sur stdin) réduit aux services
+# voulus (un par ligne, $1) : les lignes `rewrite` des noms d'un service non
+# choisi sont retirées, __DOMAIN__ remplacé par $2. Le gabarit garde tous les
+# noms pour l'application à la main (manuel-installation.md).
+svc_coredns_override() {
+  local wanted="$1" domain="$2" s h drop=""
+  for s in "${MYOWN_SERVICES_ORDER[@]}"; do
+    grep -qx "$s" <<<"$wanted" && continue
+    for h in ${SVC_HOSTS[$s]}; do drop+="$h "; done
+  done
+  awk -v drop="$drop" -v domain="$domain" '
+    BEGIN { n = split(drop, d, " "); for (i = 1; i <= n; i++) skip[d[i] ".__DOMAIN__"] = 1 }
+    $1 == "rewrite" && $2 == "name" && $3 == "exact" && ($4 in skip) { next }
+    { gsub(/__DOMAIN__/, domain); print }
+  '
 }
 
 # Complète une sélection : ajoute le socle et les dépendances manquantes,

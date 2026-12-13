@@ -8,8 +8,9 @@
 # public name must work from inside the cluster too.
 #
 # Template: __DOMAIN__ is replaced by the install domain when applied
-# (scripts/install.sh; by hand: sed 's/__DOMAIN__/<domain>/g' <this file> |
-# kubectl apply -f -). Same list of names as Pi-hole's local records for LAN
+# (scripts/install.sh, which also drops the names of services not chosen —
+# svc_coredns_override; by hand, every name: sed 's/__DOMAIN__/<domain>/g'
+# <this file> | kubectl apply -f -). Same list of names as Pi-hole's local records for LAN
 # clients (scripts/pihole-setup.sh). Mechanism: k3s's own Corefile imports
 # /etc/coredns/custom/*.override; rewrite rather than a `hosts` block (the
 # default Corefile already uses its single `hosts` slot). Not GitOps-managed,

@@ -27,7 +27,7 @@ Toutes les personnes qui installent MyOwn ne voudront pas toute la solution. L'i
 
 Implémenté dans `scripts/install.sh` + `scripts/lib/services.sh`, mode d'emploi dans `manuel-installation.md` §14.3.
 
-**Limites connues** : les blueprints Authentik de **tous** les services sont appliqués quel que soit le choix (un service non installé apparaît quand même comme application SSO dans Authentik) ; même chose pour les noms d'hôte de `coredns-custom.yaml` et les sondes d'Uptime Kuma. Sans conséquence fonctionnelle, à rendre conditionnel plus tard.
+**Ce qui suit la sélection** : les blueprints Authentik (un par service installé), les noms d'hôte réécrits par CoreDNS (`svc_coredns_override`, réappliqué à chaque relance) et les sondes d'Uptime Kuma (`scripts/uptime-kuma-setup.py` : sonde d'un service absent mise en pause et retirée de la page d'état, reprise s'il revient). **Limite restante** : les enregistrements locaux de Pi-hole (`scripts/pihole-setup.sh`, lancé sur l'hôte hors installeur) couvrent toujours tous les noms ; sans conséquence, un nom sans service tombe sur une erreur 404 de Traefik.
 
 ## Installation indépendante — niveaux réseau, configuration, secrets (décidé le 2026-10-22)
 

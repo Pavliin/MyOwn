@@ -397,6 +397,11 @@ s'était arrêtée.
 - Ajout d'un moniteur ou modification de la page de statut : configurés via
   `scripts/uptime-kuma-setup.py` plutôt qu'à la main, pour rester
   reproductible après une recréation du cluster.
+- **Après l'ajout ou le retrait d'un service** (relance de `install.sh`),
+  relancer `scripts/uptime-kuma-setup.py` : il lit les Applications ArgoCD
+  présentes, crée ou reprend la sonde d'un service ajouté, met en pause celle
+  d'un service retiré (son historique est gardé) et ne publie sur la page
+  d'état que les services installés.
 
 ## Domaine — certificats et DynDNS
 

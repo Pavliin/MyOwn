@@ -265,18 +265,12 @@ else
       || die "reprise des secrets impossible (voir ci-dessus)."
   fi
 
-  step "Traefik et DNS interne (bootstrap hors GitOps)"
+  step "Traefik interne (bootstrap hors GitOps)"
   # k3s fournit déjà Traefik sur 80/443. Le Service interne et CoreDNS font
   # résoudre <service>.<domaine> vers Traefik depuis les pods (manuel, §14.2) ;
-  # coredns-custom.yaml est un gabarit, __DOMAIN__ remplacé par le domaine.
+  # CoreDNS est réglé après le choix des services (DNS interne, plus bas).
   resolve_domain
   kubectl apply -f gitops/bootstrap/traefik-internal-svc.yaml
-  sed "s/__DOMAIN__/$MYOWN_DOMAIN_VALUE/g" gitops/bootstrap/coredns-custom.yaml | kubectl apply -f -
-  # Sur une installation neuve, k3s crée CoreDNS quelques secondes après que
-  # le nœud est prêt : l'attendre avant de le redémarrer.
-  for _ in $(seq 1 60); do kubectl get deployment coredns -n kube-system >/dev/null 2>&1 && break; sleep 2; done
-  kubectl rollout restart deployment coredns -n kube-system
-  kubectl rollout status deployment coredns -n kube-system --timeout=120s
 
   resolve_exposure
   step "Certificats Let's Encrypt (DNS-01)"
@@ -365,6 +359,21 @@ DOMAIN_APPS=""
 [ "$MYOWN_EXPOSURE_VALUE" = internet ] && DOMAIN_APPS="$(printf '%s\n' "${MYOWN_DOMAIN_APPS[@]}")"
 SELECTED="$(svc_prompt "$CURRENT")"
 WANTED="$(svc_filter_exposure "$MYOWN_EXPOSURE_VALUE" <<<"$SELECTED" | svc_resolve)"
+
+if [ "$TARGET" = "k3s" ]; then
+  step "DNS interne (bootstrap hors GitOps)"
+  # coredns-custom.yaml est un gabarit : __DOMAIN__ remplacé par le domaine,
+  # noms des services non choisis retirés (svc_coredns_override).
+  COREDNS_APPLY="$(svc_coredns_override "$WANTED" "$MYOWN_DOMAIN_VALUE" <gitops/bootstrap/coredns-custom.yaml | kubectl apply -f -)"
+  echo "$COREDNS_APPLY"
+  if ! grep -q unchanged <<<"$COREDNS_APPLY"; then
+    # Sur une installation neuve, k3s crée CoreDNS quelques secondes après que
+    # le nœud est prêt : l'attendre avant de le redémarrer.
+    for _ in $(seq 1 60); do kubectl get deployment coredns -n kube-system >/dev/null 2>&1 && break; sleep 2; done
+    kubectl rollout restart deployment coredns -n kube-system
+    kubectl rollout status deployment coredns -n kube-system --timeout=120s
+  fi
+fi
 
 if [ "$TARGET" = "k3s" ] && grep -qx nextcloud <<<"$WANTED"; then
   step "Stockage Nextcloud (hostPath)"

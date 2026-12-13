@@ -78,16 +78,43 @@ ADMIN_PASS = os.environ.get("UPTIME_KUMA_PASSWORD") or _CLUSTER_PASS
 # given, and the former .local monitors had it on). Each service's own health
 # route where it has one. expiryNotification: Kuma warns (in the shared room, at
 # the delays set in its TLS-expiry settings) before the certificate expires.
+# Each probe is tied to the ArgoCD Application of its service: only the
+# installed ones are probed and shown (see installed_apps()).
 SERVICES = [
-    dict(name="Authentik", type=MonitorType.HTTP, url=f"https://authentik.{DOMAIN}/-/health/live/", interval=60, ignoreTls=False, expiryNotification=True),
-    dict(name="Vaultwarden", type=MonitorType.HTTP, url=f"https://vaultwarden.{DOMAIN}/alive", interval=60, ignoreTls=False, expiryNotification=True),
-    dict(name="Nextcloud", type=MonitorType.HTTP, url=f"https://nextcloud.{DOMAIN}/status.php", interval=60, ignoreTls=False, expiryNotification=True),
-    dict(name="Immich", type=MonitorType.HTTP, url=f"https://immich.{DOMAIN}/api/server/ping", interval=60, ignoreTls=False, expiryNotification=True),
-    dict(name="Tuwunel", type=MonitorType.HTTP, url=f"https://tuwunel.{DOMAIN}/_matrix/client/versions", interval=60, ignoreTls=False, expiryNotification=True),
-    dict(name="LiveKit", type=MonitorType.HTTP, url=f"https://livekit.{DOMAIN}/", interval=60, ignoreTls=False, expiryNotification=True),
+    ("authentik", dict(name="Authentik", type=MonitorType.HTTP, url=f"https://authentik.{DOMAIN}/-/health/live/", interval=60, ignoreTls=False, expiryNotification=True)),
+    ("vaultwarden", dict(name="Vaultwarden", type=MonitorType.HTTP, url=f"https://vaultwarden.{DOMAIN}/alive", interval=60, ignoreTls=False, expiryNotification=True)),
+    ("nextcloud", dict(name="Nextcloud", type=MonitorType.HTTP, url=f"https://nextcloud.{DOMAIN}/status.php", interval=60, ignoreTls=False, expiryNotification=True)),
+    ("immich", dict(name="Immich", type=MonitorType.HTTP, url=f"https://immich.{DOMAIN}/api/server/ping", interval=60, ignoreTls=False, expiryNotification=True)),
+    ("tuwunel", dict(name="Tuwunel", type=MonitorType.HTTP, url=f"https://tuwunel.{DOMAIN}/_matrix/client/versions", interval=60, ignoreTls=False, expiryNotification=True)),
+    ("livekit", dict(name="LiveKit", type=MonitorType.HTTP, url=f"https://livekit.{DOMAIN}/", interval=60, ignoreTls=False, expiryNotification=True)),
 ]
 
 STATUS_PAGE_SLUG = "etat-du-systeme"
+
+
+def installed_apps():
+    """Names of the ArgoCD Applications present, or None if they can't be read.
+
+    Same source as scripts/lib/services.sh (svc_installed): the cluster
+    itself, no separate state file. None (kubectl unreachable) means every
+    probe is kept, as before.
+    """
+    import shlex, subprocess
+    res = subprocess.run(shlex.split(os.environ.get("KUBECTL", "kubectl")) +
+                         ["get", "applications", "-n", "argocd", "-o", "jsonpath={.items[*].metadata.name}"],
+                         capture_output=True, text=True)
+    if res.returncode != 0 or not res.stdout.split():
+        return None
+    return set(res.stdout.split())
+
+
+def split_services(apps):
+    """(probes to keep, names of probes whose service isn't installed)."""
+    if apps is None:
+        return [svc for _, svc in SERVICES], []
+    keep = [svc for app, svc in SERVICES if app in apps]
+    absent = [svc["name"] for app, svc in SERVICES if app not in apps]
+    return keep, absent
 
 
 def setup_database_if_needed(url):
@@ -137,17 +164,38 @@ def main():
                 sys.exit(1)
             api.login(ADMIN_USER, ADMIN_PASS)
 
+        apps = installed_apps()
+        if apps is None:
+            print("Installed Applications unreadable (kubectl): every probe kept.", file=sys.stderr)
+        keep, absent = split_services(apps)
+
         monitor_ids = {}
-        existing = {m["name"]: m["id"] for m in api.get_monitors()}
-        for svc in SERVICES:
-            if svc["name"] in existing:
-                monitor_ids[svc["name"]] = existing[svc["name"]]
-                api.edit_monitor(existing[svc["name"]], **{k: v for k, v in svc.items() if k != "name"})
-                print(f"Updated monitor: {svc['name']} (id={existing[svc['name']]})")
+        monitors = {m["name"]: m for m in api.get_monitors()}
+        for svc in keep:
+            current = monitors.get(svc["name"])
+            if current:
+                monitor_ids[svc["name"]] = current["id"]
+                api.edit_monitor(current["id"], **{k: v for k, v in svc.items() if k != "name"})
+                if not current.get("active", True):
+                    # Paused by an earlier run while the service was removed.
+                    api.resume_monitor(current["id"])
+                print(f"Updated monitor: {svc['name']} (id={current['id']})")
                 continue
             result = add_monitor_compat(api, **svc)
             monitor_ids[svc["name"]] = result["monitorID"]
             print(f"Created monitor: {svc['name']} (id={result['monitorID']})")
+
+        # Service not installed (never chosen, or removed by install.sh): its
+        # probe would show it down on the family page and alert the shared
+        # room. Paused, not deleted: its history stays, and a later run
+        # resumes it if the service comes back. Left out of the status page.
+        for name in absent:
+            current = monitors.get(name)
+            if current and current.get("active", True):
+                api.pause_monitor(current["id"])
+                print(f"Paused monitor: {name} (service not installed)")
+            elif not current:
+                print(f"Skipped monitor: {name} (service not installed)")
 
         pages = {p["slug"]: p for p in api.get_status_pages()}
         if STATUS_PAGE_SLUG not in pages:
