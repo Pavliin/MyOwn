@@ -1712,3 +1712,21 @@ Quad9 refuse toute requête venant de France (`REFUSED`, EDE 18 « Service unava
 **Uptime Kuma** : chaque sonde est rattachée à l'Application ArgoCD de son service. Le script lit les Applications présentes (même source que `svc_installed`, le cluster lui-même) ; une sonde dont le service est absent est mise en pause plutôt que supprimée (historique gardé, reprise automatique au retour du service) et sort de la page d'état. Si `kubectl` ne répond pas, toutes les sondes sont gardées, comme avant.
 
 **Vérifié** : filtre CoreDNS testé hors cluster (sélection complète : sortie identique à l'ancien `sed` ; socle + Nextcloud + Uptime Kuma : 7 noms) ; sur le cluster de dev, cinq passages réels du script, avec Immich retiré de la liste des Applications pour deux d'entre eux : sonde non créée tant que le service est absent, créée à son retour, mise en pause et retirée de la page d'état quand il disparaît, puis reprise (les six sondes actives à la fin).
+
+## Cluster de dev sur son propre sous-domaine (2026-12-13)
+
+**Pourquoi** : le cluster de dev utilisait le même domaine que la production, donc les mêmes noms. Depuis la machine de dev, ces noms arrivaient sur la production ; pour ouvrir le dev dans un navigateur, il fallait une entrée `/etc/hosts` qui masquait la production pour ce nom, piège déjà rencontré plusieurs fois (compte Authentik « perdu » le 2026-08-24). Les deux certificats partageaient aussi les limites Let's Encrypt du même ensemble de noms.
+
+**Ce qui change** :
+
+- Le dev prend `dev.<domaine>` : noms `<service>.dev.<domaine>`, wildcard `*.dev.<domaine>` obtenu par DNS-01 avec les mêmes identifiants du fournisseur (le jeton est limité à la zone, un sous-domaine en fait partie).
+- La cible k3d de l'installeur ne posait ni le Service interne de Traefik, ni les certificats, ni CoreDNS : un dev créé par `install.sh` n'avait ni HTTPS valide ni SSO, l'ancien dev avait été réglé à la main. Ces étapes sont maintenant communes aux deux cibles ; seules les étapes de l'hôte (inotify, AppArmor, résolveurs, installation de k3s) restent propres à k3s.
+- Dossier `hostPath` de Nextcloud : sur k3d, préparé dans le conteneur du nœud (`docker exec`).
+- Plages des outils d'admin par défaut sur k3d : le réseau Docker du cluster (tout passe par son répartiteur de charge) et celui des pods.
+- Niveau C refusé sur k3d : le DynDNS repointerait les enregistrements publics sur la machine de dev.
+- Le nœud k3d prend l'image de la version de k3s de la production (`K3S_VERSION`) au lieu de celle par défaut de k3d (v1.35.5 au lieu de v1.36.3).
+- La première synchro des certificats (`svc_kick_cert_sync`) est lancée aussi sur k3d : sans elle, LiveKit attend le Secret `livekit-turn-tls` jusqu'au passage quotidien de 05h10 (pod bloqué en `ContainerCreating`, vu sur le premier dev créé ainsi).
+
+**Validé** (2026-12-13) : nouveau cluster de dev créé par `install.sh` (`MYOWN_TARGET=k3d`, `MYOWN_DOMAIN=dev.<domaine>`, tous les services, niveau B), l'ancien dev arrêté sans être supprimé. Certificat Let's Encrypt réel pour `dev.<domaine>` et son wildcard ; les 13 noms répondent, la délégation Matrix aussi, et la découverte OIDC d'Authentik répond depuis un pod (réécriture CoreDNS). L'étape Jellyfin a échoué au premier passage (plugin SSO pas encore actif dans le délai) et est passée à la relance, sans changement. Une relance sans changement de sélection laisse CoreDNS tel quel (`configmap/coredns-custom unchanged`, pas de redémarrage). Le cluster a été créé avant l'ajout de l'image de la production : il tourne encore en k3s v1.35.5.
+
+**Piège rencontré** : modifier `install.sh` pendant qu'il tourne le fait échouer sur une commande tronquée (`ectl: commande introuvable`). Bash lit le script au fur et à mesure, et le décalage introduit par l'édition le fait reprendre au milieu d'une ligne. Rien de cassé : relancer suffit, toutes les étapes sont rejouables.

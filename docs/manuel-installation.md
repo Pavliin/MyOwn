@@ -44,6 +44,8 @@ k3d cluster create myown-dev \
 kubectl config use-context k3d-myown-dev
 ```
 
+`scripts/install.sh` le fait avec `MYOWN_TARGET=k3d` (nom du cluster : `MYOWN_CLUSTER_NAME`), en prenant l'image de la même version de k3s que la production, puis pose comme en production Traefik, les certificats et CoreDNS (section 10).
+
 Le mapping de ports doit être fait **à la création** — impossible à ajouter après coup sans recréer le cluster. `443` sert tous les services web (un seul schéma de noms, `<service>.<domaine>`, en HTTPS) ; les trois ports `78xx` sont pour le SFU LiveKit (signalisation WebSocket, repli ICE TCP, média UDP — cf. section LiveKit de `notes-techniques.md`). Les ports `8090`/`8453` des anciens noms `myown-*.local` ont été retirés le 2026-10-27 ; un cluster de dev créé avant les a encore, sans effet.
 
 ## 5. Installer ArgoCD
@@ -107,7 +109,17 @@ Résolution des noms :
 
 En production, rien à configurer sur les postes : les noms se résolvent par Pi-hole ou par le DNS public.
 
-Pour le **cluster de dev** (k3d, sur la machine de développement), les services répondent sur `127.0.0.1:443` sous les **mêmes noms** que la production. Pour tester sans risque de confusion, préférer `curl --resolve <nom>:443:127.0.0.1 https://<nom>/`. Une entrée `/etc/hosts` (`127.0.0.1 <nom>`) marche aussi pour un navigateur, mais elle masque la vraie production pour ce nom depuis cette machine — à retirer dès le test fini (piège déjà rencontré, `notes-techniques.md`).
+### Cluster de dev : son propre sous-domaine
+
+Le **cluster de dev** (k3d, sur la machine de développement) prend un sous-domaine du domaine de la production, `dev.<domaine>` : ses services s'appellent `<service>.dev.<domaine>`, jamais comme ceux de la production. Il a son propre certificat wildcard (`*.dev.<domaine>`, même fournisseur DNS, mêmes identifiants), qui ne consomme rien des limites Let's Encrypt du certificat de la production.
+
+```bash
+MYOWN_TARGET=k3d MYOWN_DOMAIN=dev.<domaine> MYOWN_EXPOSURE=lan scripts/install.sh
+```
+
+- **Toujours au niveau B** : l'installeur refuse le niveau C sur k3d (le DynDNS repointerait les enregistrements publics du domaine sur la machine de dev). Mailu, qui exige C, n'y est donc pas installé.
+- **Accès depuis le navigateur** : les services répondent sur `127.0.0.1:443`. Sans rien de plus, le wildcard DNS public de la production (`*.<domaine>`) envoie aussi `<service>.dev.<domaine>` vers la box, donc vers la production (erreur de certificat). Une entrée `/etc/hosts` par nom du dev (`127.0.0.1` et `::1`) les ramène sur la machine. Elle ne masque aucun nom de la production, qui reste joignable comme d'habitude depuis la même machine. Cela évite le piège des anciennes entrées `/etc/hosts` posées sur les noms de la production pour tester le dev (`notes-techniques.md`).
+- **Outils d'admin** : sur k3d, tout arrive par le répartiteur de charge du cluster ; les plages autorisées par défaut sont le réseau Docker du cluster et celui des pods.
 
 ## 11. Vérification
 
