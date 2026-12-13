@@ -154,7 +154,8 @@ if [ "$TARGET" = "k3d" ]; then
   if k3d cluster list 2>/dev/null | grep -q "^${CLUSTER_NAME} "; then
     echo "Cluster $CLUSTER_NAME déjà présent, réutilisation."
   else
-    k3d cluster create "$CLUSTER_NAME" \
+    # Même version de k3s que la production (image rancher/k3s : « + » → « - »).
+    k3d cluster create "$CLUSTER_NAME" --image "rancher/k3s:${K3S_VERSION/+/-}" \
       -p "${MYOWN_PORT_443:-443}:443@loadbalancer" \
       -p "${MYOWN_PORT_LIVEKIT_WS:-7880}:7880@loadbalancer" -p "${MYOWN_PORT_LIVEKIT_TCP:-7881}:7881@loadbalancer" \
       -p "${MYOWN_PORT_LIVEKIT_UDP:-7882}:7882/udp@loadbalancer" \
@@ -264,62 +265,70 @@ else
     sudo KUBECTL="k3s kubectl" bash scripts/secrets-usb.sh restaurer "$MYOWN_SECRETS_FROM" \
       || die "reprise des secrets impossible (voir ci-dessus)."
   fi
+fi
 
-  step "Traefik interne (bootstrap hors GitOps)"
-  # k3s fournit déjà Traefik sur 80/443. Le Service interne et CoreDNS font
-  # résoudre <service>.<domaine> vers Traefik depuis les pods (manuel, §14.2) ;
-  # CoreDNS est réglé après le choix des services (DNS interne, plus bas).
-  resolve_domain
-  kubectl apply -f gitops/bootstrap/traefik-internal-svc.yaml
+step "Traefik interne (bootstrap hors GitOps)"
+# k3s (k3d compris) fournit déjà Traefik sur 80/443. Le Service interne et
+# CoreDNS font résoudre <service>.<domaine> vers Traefik depuis les pods
+# (manuel, §14.2) ; CoreDNS est réglé après le choix des services (DNS
+# interne, plus bas). Mêmes réglages sur les deux cibles : un cluster de dev a
+# ses vrais certificats et son DNS interne, sur son propre domaine
+# (manuel-installation.md, « Cluster de dev »).
+resolve_domain
+kubectl apply -f gitops/bootstrap/traefik-internal-svc.yaml
 
-  resolve_exposure
-  step "Certificats Let's Encrypt (DNS-01)"
-  # Fournisseur et e-mail : relance → ceux déjà posés dans la configuration
-  # de Traefik, sauf variable explicite.
-  TRAEFIK_VALUES="$(kubectl get helmchartconfig traefik -n kube-system -o jsonpath='{.spec.valuesContent}' 2>/dev/null || true)"
-  DNS_PROVIDER="${MYOWN_DNS_PROVIDER:-$(awk '$1 == "provider:" {print $2; exit}' <<<"$TRAEFIK_VALUES")}"
-  ACME_EMAIL="${MYOWN_ACME_EMAIL:-$(awk '$1 == "email:" {print $2; exit}' <<<"$TRAEFIK_VALUES")}"
-  [[ "$DNS_PROVIDER" =~ ^[a-z0-9.-]+$ ]] || die "fournisseur DNS inconnu : relancez avec MYOWN_DNS_PROVIDER=<code lego du fournisseur> (manuel, section 16)."
-  [[ "$ACME_EMAIL" =~ ^[^[:space:]/@]+@[^[:space:]/@]+$ ]] || die "e-mail Let's Encrypt manquant ou invalide : relancez avec MYOWN_ACME_EMAIL=<adresse>."
-  if ! kubectl get secret dns-provider-credentials -n kube-system >/dev/null 2>&1; then
-    [ -n "${MYOWN_DNS_CREDENTIALS_FILE:-}" ] && [ -f "$MYOWN_DNS_CREDENTIALS_FILE" ] || \
-      die "secret dns-provider-credentials absent : relancez avec MYOWN_DNS_CREDENTIALS_FILE=<fichier KEY=VALUE des identifiants du fournisseur> (manuel, section 16)."
-    kubectl create secret generic dns-provider-credentials -n kube-system --from-env-file="$MYOWN_DNS_CREDENTIALS_FILE"
+resolve_exposure
+# Un cluster de dev n'est jamais exposé : en C, le DynDNS repointerait les
+# enregistrements publics du domaine sur la machine de dev.
+[ "$TARGET" = k3d ] && [ "$MYOWN_EXPOSURE_VALUE" = internet ] && \
+  die "cible k3d (dev) : niveau C refusé, relancez avec MYOWN_EXPOSURE=lan."
+
+step "Certificats Let's Encrypt (DNS-01)"
+# Fournisseur et e-mail : relance → ceux déjà posés dans la configuration
+# de Traefik, sauf variable explicite.
+TRAEFIK_VALUES="$(kubectl get helmchartconfig traefik -n kube-system -o jsonpath='{.spec.valuesContent}' 2>/dev/null || true)"
+DNS_PROVIDER="${MYOWN_DNS_PROVIDER:-$(awk '$1 == "provider:" {print $2; exit}' <<<"$TRAEFIK_VALUES")}"
+ACME_EMAIL="${MYOWN_ACME_EMAIL:-$(awk '$1 == "email:" {print $2; exit}' <<<"$TRAEFIK_VALUES")}"
+[[ "$DNS_PROVIDER" =~ ^[a-z0-9.-]+$ ]] || die "fournisseur DNS inconnu : relancez avec MYOWN_DNS_PROVIDER=<code lego du fournisseur> (manuel, section 16)."
+[[ "$ACME_EMAIL" =~ ^[^[:space:]/@]+@[^[:space:]/@]+$ ]] || die "e-mail Let's Encrypt manquant ou invalide : relancez avec MYOWN_ACME_EMAIL=<adresse>."
+if ! kubectl get secret dns-provider-credentials -n kube-system >/dev/null 2>&1; then
+  [ -n "${MYOWN_DNS_CREDENTIALS_FILE:-}" ] && [ -f "$MYOWN_DNS_CREDENTIALS_FILE" ] || \
+    die "secret dns-provider-credentials absent : relancez avec MYOWN_DNS_CREDENTIALS_FILE=<fichier KEY=VALUE des identifiants du fournisseur> (manuel, section 16)."
+  kubectl create secret generic dns-provider-credentials -n kube-system --from-env-file="$MYOWN_DNS_CREDENTIALS_FILE"
+fi
+sed -e "s/__DNS_PROVIDER__/$DNS_PROVIDER/" -e "s/__ACME_EMAIL__/$ACME_EMAIL/" \
+  gitops/bootstrap/traefik-acme-helmchartconfig.yaml | kubectl apply -f -
+echo "Fournisseur DNS : $DNS_PROVIDER — compte Let's Encrypt : $ACME_EMAIL"
+
+# DynDNS (niveau C seulement). Réglages complets (identifiants compris)
+# dans un Secret, jamais commité : le domaine et son wildcard, en IPv4 et,
+# si la machine en a, en IPv6.
+if [ "$MYOWN_EXPOSURE_VALUE" = internet ] && ! kubectl get secret dyndns-config -n dyndns >/dev/null 2>&1; then
+  step "DynDNS (ddns-updater)"
+  [ -n "${MYOWN_DDNS_CREDENTIALS_FILE:-}" ] && [ -f "$MYOWN_DDNS_CREDENTIALS_FILE" ] || \
+    die "secret dyndns-config absent : relancez avec MYOWN_DDNS_CREDENTIALS_FILE=<fichier JSON des réglages ddns-updater du fournisseur> (manuel, section 16)."
+  DDNS_IPV6="${MYOWN_DDNS_IPV6:-}"
+  if [ -z "$DDNS_IPV6" ]; then
+    DDNS_IPV6=0
+    [ -n "$(ip -6 route show default 2>/dev/null)" ] && DDNS_IPV6=1
   fi
-  sed -e "s/__DNS_PROVIDER__/$DNS_PROVIDER/" -e "s/__ACME_EMAIL__/$ACME_EMAIL/" \
-    gitops/bootstrap/traefik-acme-helmchartconfig.yaml | kubectl apply -f -
-  echo "Fournisseur DNS : $DNS_PROVIDER — compte Let's Encrypt : $ACME_EMAIL"
-
-  # DynDNS (niveau C seulement). Réglages complets (identifiants compris)
-  # dans un Secret, jamais commité : le domaine et son wildcard, en IPv4 et,
-  # si la machine en a, en IPv6.
-  if [ "$MYOWN_EXPOSURE_VALUE" = internet ] && ! kubectl get secret dyndns-config -n dyndns >/dev/null 2>&1; then
-    step "DynDNS (ddns-updater)"
-    [ -n "${MYOWN_DDNS_CREDENTIALS_FILE:-}" ] && [ -f "$MYOWN_DDNS_CREDENTIALS_FILE" ] || \
-      die "secret dyndns-config absent : relancez avec MYOWN_DDNS_CREDENTIALS_FILE=<fichier JSON des réglages ddns-updater du fournisseur> (manuel, section 16)."
-    DDNS_IPV6="${MYOWN_DDNS_IPV6:-}"
-    if [ -z "$DDNS_IPV6" ]; then
-      DDNS_IPV6=0
-      [ -n "$(ip -6 route show default 2>/dev/null)" ] && DDNS_IPV6=1
-    fi
-    kubectl create namespace dyndns --dry-run=client -o yaml | kubectl apply -f - >/dev/null
-    # Calculé avant toute création : un échec ne doit pas laisser un Secret
-    # vide, qu'une relance prendrait pour déjà en place.
-    DDNS_CONFIG="$(python3 - "$MYOWN_DDNS_CREDENTIALS_FILE" "$MYOWN_DOMAIN_VALUE" "$DDNS_IPV6" <<'PY'
+  kubectl create namespace dyndns --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  # Calculé avant toute création : un échec ne doit pas laisser un Secret
+  # vide, qu'une relance prendrait pour déjà en place.
+  DDNS_CONFIG="$(python3 - "$MYOWN_DDNS_CREDENTIALS_FILE" "$MYOWN_DOMAIN_VALUE" "$DDNS_IPV6" <<'PY'
 import json, sys
 path, domain, ipv6 = sys.argv[1:]
 provider = json.load(open(path))
 if not isinstance(provider, dict) or "provider" not in provider:
-  sys.exit("MYOWN_DDNS_CREDENTIALS_FILE : un objet JSON avec au moins « provider » est attendu")
+sys.exit("MYOWN_DDNS_CREDENTIALS_FILE : un objet JSON avec au moins « provider » est attendu")
 versions = ["ipv4", "ipv6"] if ipv6 == "1" else ["ipv4"]
 settings = [dict(provider, domain=host, ip_version=v)
-          for host in (domain, "*." + domain) for v in versions]
+        for host in (domain, "*." + domain) for v in versions]
 print(json.dumps({"settings": settings}))
 PY
 )"
-    kubectl create secret generic dyndns-config -n dyndns --from-file=config.json=<(printf '%s' "$DDNS_CONFIG")
-    echo "Enregistrements tenus à jour : $MYOWN_DOMAIN_VALUE et *.$MYOWN_DOMAIN_VALUE (IPv6 : $([ "$DDNS_IPV6" = 1 ] && echo oui || echo non))"
-  fi
+  kubectl create secret generic dyndns-config -n dyndns --from-file=config.json=<(printf '%s' "$DDNS_CONFIG")
+  echo "Enregistrements tenus à jour : $MYOWN_DOMAIN_VALUE et *.$MYOWN_DOMAIN_VALUE (IPv6 : $([ "$DDNS_IPV6" = 1 ] && echo oui || echo non))"
 fi
 
 step "Installation d'ArgoCD"
@@ -353,43 +362,42 @@ else
   echo "Installation existante — services actuellement en place :"
   for s in $CURRENT; do echo "  * ${SVC_LABEL[$s]}"; done
 fi
-# Sur k3d (dev), resolve_exposure n'a pas encore été appelé.
-[ -n "${MYOWN_EXPOSURE_VALUE:-}" ] || resolve_exposure
 DOMAIN_APPS=""
 [ "$MYOWN_EXPOSURE_VALUE" = internet ] && DOMAIN_APPS="$(printf '%s\n' "${MYOWN_DOMAIN_APPS[@]}")"
 SELECTED="$(svc_prompt "$CURRENT")"
 WANTED="$(svc_filter_exposure "$MYOWN_EXPOSURE_VALUE" <<<"$SELECTED" | svc_resolve)"
 
-if [ "$TARGET" = "k3s" ]; then
-  step "DNS interne (bootstrap hors GitOps)"
-  # coredns-custom.yaml est un gabarit : __DOMAIN__ remplacé par le domaine,
-  # noms des services non choisis retirés (svc_coredns_override).
-  COREDNS_APPLY="$(svc_coredns_override "$WANTED" "$MYOWN_DOMAIN_VALUE" <gitops/bootstrap/coredns-custom.yaml | kubectl apply -f -)"
-  echo "$COREDNS_APPLY"
-  if ! grep -q unchanged <<<"$COREDNS_APPLY"; then
-    # Sur une installation neuve, k3s crée CoreDNS quelques secondes après que
-    # le nœud est prêt : l'attendre avant de le redémarrer.
-    for _ in $(seq 1 60); do kubectl get deployment coredns -n kube-system >/dev/null 2>&1 && break; sleep 2; done
-    kubectl rollout restart deployment coredns -n kube-system
-    kubectl rollout status deployment coredns -n kube-system --timeout=120s
-  fi
+step "DNS interne (bootstrap hors GitOps)"
+# coredns-custom.yaml est un gabarit : __DOMAIN__ remplacé par le domaine,
+# noms des services non choisis retirés (svc_coredns_override).
+COREDNS_APPLY="$(svc_coredns_override "$WANTED" "$MYOWN_DOMAIN_VALUE" <gitops/bootstrap/coredns-custom.yaml | kubectl apply -f -)"
+echo "$COREDNS_APPLY"
+if ! grep -q unchanged <<<"$COREDNS_APPLY"; then
+  # Sur une installation neuve, k3s crée CoreDNS quelques secondes après que
+  # le nœud est prêt : l'attendre avant de le redémarrer.
+  for _ in $(seq 1 60); do kubectl get deployment coredns -n kube-system >/dev/null 2>&1 && break; sleep 2; done
+  kubectl rollout restart deployment coredns -n kube-system
+  kubectl rollout status deployment coredns -n kube-system --timeout=120s
 fi
 
-if [ "$TARGET" = "k3s" ] && grep -qx nextcloud <<<"$WANTED"; then
+if grep -qx nextcloud <<<"$WANTED"; then
   step "Stockage Nextcloud (hostPath)"
   # Doit exister, groupe www-data (gid 33) inscriptible, AVANT le tout premier
   # démarrage — sinon l'auto-installation échoue et ne se relance jamais
   # (manuel, section 14.4).
-  NC_DIR=/var/lib/rancher/k3s/storage/myown/nextcloud-data
-  sudo mkdir -p "$NC_DIR"
-  sudo chown root:33 "$NC_DIR"
-  sudo chmod g+rwx "$NC_DIR"
   # config/ aussi, en www-data : le chart y monte ses fichiers de config un
   # par un (subPath), donc sans ça c'est kubelet qui crée config/ en root
   # avant le conteneur — Nextcloud ne peut plus écrire config.php, et
   # l'image ne retente jamais l'installation après ce premier échec (vu en
   # VM, 2026-10-10 ; manuel §14.4).
-  [ -d "$NC_DIR/config" ] || sudo install -d -o 33 -g 33 -m 775 "$NC_DIR/config"
+  # Sur k3d, ce chemin est celui du conteneur du nœud, pas de la machine.
+  NC_DIR=/var/lib/rancher/k3s/storage/myown/nextcloud-data
+  NC_PREP="mkdir -p $NC_DIR && chown root:33 $NC_DIR && chmod g+rwx $NC_DIR && { [ -d $NC_DIR/config ] || install -d -o 33 -g 33 -m 775 $NC_DIR/config; }"
+  if [ "$TARGET" = k3d ]; then
+    docker exec "k3d-${CLUSTER_NAME}-server-0" sh -c "$NC_PREP"
+  else
+    sudo sh -c "$NC_PREP"
+  fi
   echo "$NC_DIR prêt."
 fi
 
@@ -407,6 +415,10 @@ MYOWN_ADMIN_RANGES_JSON="$(kubectl get application root -n argocd -o jsonpath='{
 if [ -z "$MYOWN_ADMIN_RANGES_JSON" ] || [ "$MYOWN_ADMIN_RANGES_JSON" = "[]" ]; then
   if [ -n "${MYOWN_ADMIN_SOURCE_RANGES:-}" ]; then
     RANGES="$(tr ',' ' ' <<<"$MYOWN_ADMIN_SOURCE_RANGES")"
+  elif [ "$TARGET" = k3d ]; then
+    # k3d : tout arrive par le répartiteur de charge du cluster, donc depuis
+    # le réseau Docker du cluster (la machine de dev elle-même).
+    RANGES="$(docker network inspect "k3d-${CLUSTER_NAME}" -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}') 10.42.0.0/16"
   else
     # `|| true` : une interface absente (pas de VPN d'admin wg0 sur une
     # machine neuve) fait échouer `ip`, ce qui sous pipefail arrêtait tout
