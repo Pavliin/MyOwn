@@ -26,9 +26,16 @@ spec:
         spec:
           restartPolicy: OnFailure
           serviceAccountName: secrets-backup
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           initContainers:
             - name: export
               image: curlimages/curl:8.21.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               env:
                 - name: SECRETS
                   value: {{ join " " .Values.secrets | quote }}
@@ -58,6 +65,11 @@ spec:
           containers:
             - name: restic-backup
               image: restic/restic:0.20.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["DAC_READ_SEARCH"]
               env:
                 - name: RESTIC_REPOSITORY
                   value: /repo

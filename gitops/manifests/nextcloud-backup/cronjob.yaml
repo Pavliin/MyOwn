@@ -18,9 +18,16 @@ spec:
           # files — a raw copy of the files PVC alone would miss them.
           # pg_dump takes a transactionally consistent snapshot without
           # needing to pause Nextcloud, unlike copying live PGDATA files.
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           initContainers:
             - name: pg-dump
               image: postgres:17-alpine
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               env:
                 - name: PGPASSWORD
                   valueFrom:
@@ -37,6 +44,11 @@ spec:
           containers:
             - name: restic-backup
               image: restic/restic:0.20.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["DAC_READ_SEARCH"]
               env:
                 - name: RESTIC_REPOSITORY
                   value: /repo

@@ -12,6 +12,14 @@ spec:
       labels:
         app: lk-jwt-service
     spec:
+      # Durcissement (audit de sécurité du 2026-12-14) : binaire statique, aucun
+      # fichier écrit, aucun privilège requis.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: lk-jwt-service
           # Version épinglée (plus `latest`) : le projet publie des tags
@@ -20,6 +28,11 @@ spec:
           # réécriture Rust arrivée le 2026-09-17). 0.9.0 = digest qui tournait
           # en production au moment de l'épinglage (sha256:d210fd77…).
           image: ghcr.io/element-hq/lk-jwt-service:0.9.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           env:
             # The public-facing URL, not the in-cluster Service DNS name —
             # this is echoed back to the browser client as where to open

@@ -43,9 +43,15 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ddns-updater
           image: ghcr.io/qdm12/ddns-updater:v2.10.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           env:
             - name: CONFIG
               valueFrom:
