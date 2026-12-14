@@ -1731,3 +1731,28 @@ Trois constats de l'audit de sécurité du 2026-12-14 corrigés ensemble, parce 
 **Redirection HTTP et HSTS** (`gitops/bootstrap/traefik-acme-helmchartconfig.yaml`) : le port 80 répondait 404 et aucun service n'envoyait `Strict-Transport-Security`. Le point d'entrée `web` redirige tout (301) vers `websecure`, qui ajoute à chaque réponse un HSTS d'un an (`includeSubDomains`, sans `preload`) et `X-Content-Type-Options: nosniff`. Aucun certificat ne dépend du port 80 (DNS-01 partout). Le `Middleware` est déclaré dans `extraObjects` du chart Traefik lui-même : un point d'entrée qui référence un `Middleware` absent casse toutes ses routes, et ainsi l'un n'existe jamais sans l'autre. Clés vérifiées contre le chart réellement servi par k3s (`traefik-39.0.7`, `ports.web.http.redirections`). Testé sur le dev : HSTS présent sur Vaultwarden, Authentik, Nextcloud, Immich, Uptime Kuma, aide et Jellyfin ; `http://` → 301 vers la même URL en `https://`.
 
 **Déploiement sur une installation existante** : ce fichier est appliqué par l'installeur, pas par ArgoCD — le réappliquer à la main (commande dans `manuel-admin.md`, section « Mises à jour des briques »), comme le blueprint (`ak apply_blueprint`, section Authentik).
+
+## Audit de sécurité : cloisonnement réseau et durcissement des pods (2026-12-14)
+
+**NetworkPolicies par namespace** (`gitops/manifests/network-policies`, source ajoutée par `myown.networkPolicySource` à douze Applications). Avant, seul Mailu en avait (Dovecot, admin) : un pod compromis, par exemple une application exposée à internet comme Jellyfin ou Immich, joignait toutes les bases de données et tous les services internes. Désormais tout trafic entrant est refusé, sauf depuis le namespace lui-même (application ↔ base de données, cache, sauvegardes) et depuis `kube-system` (Traefik, donc tout le trafic web, y compris les appels entre services par `<service>.<domaine>` que CoreDNS réécrit vers `traefik-internal` ; ServiceLB pour le port LAN de Jellyfin). La sortie reste ouverte (fédération Matrix, métadonnées, SMTP). Les politiques sont nommées d'après l'Application, car `monitoring` et `uptime-kuma` partagent un namespace.
+
+**Exclus volontairement** : Mailu (ses propres politiques ciblées ; son trafic SMTP/IMAP arrive aussi de l'hôte et du tunnel du relais, et il n'est pas déployé sur le dev, donc rien n'aurait pu être testé), `dyndns` (un seul pod en `hostNetwork`, que les politiques ne sélectionnent pas), `argocd` (le chart pose déjà les siennes), `kube-system`.
+
+**Constaté sur le dev (k3s, contrôleur kube-router)** :
+
+- le trafic venant de l'hôte n'est pas filtré : sondes du kubelet, webhook d'admission de prometheus-operator appelé par l'API server, pods en `hostNetwork` (Tuwunel, LiveKit) ;
+- **un pod qui vient de démarrer est refusé quelques secondes** (« connection refused ») le temps que kube-router ajoute son adresse aux règles. Une sauvegarde lancée en `restartPolicy: Never` a échoué ainsi (`pg_dump` d'Immich) ; avec le `OnFailure` des CronJobs, le conteneur repart une fois et la sauvegarde réussit. Les applications réessaient leurs connexions d'elles-mêmes.
+
+**Validé sur le dev**, politiques appliquées à la main à tous les namespaces puis contrôle avant/après identique : aucun pod non prêt, toutes les Applications saines, toutes les pages web, 11/11 cibles Prometheus, découverte OIDC Nextcloud → Authentik, Grafana → Prometheus, webhook d'admission, sauvegardes d'Authentik, Nextcloud, Immich et Vaultwarden, bot d'alertes. Isolation vérifiée : depuis les namespaces `jellyfin` et `immich`, Vaultwarden, Authentik, Nextcloud et sa base Postgres ne répondent plus ; Immich se joint toujours depuis son propre namespace.
+
+**Durcissement des pods** (constats `trivy config`) :
+
+- CronJobs de sauvegarde (Authentik, Immich, Jellyfin, Mailu, Nextcloud, Tuwunel, Vaultwarden, secrets, nœud ami) : ils restent root, pour lire des fichiers de tous propriétaires et écrire dans un dépôt Restic qui appartient à root, mais avec seccomp `RuntimeDefault`, sans escalade de privilèges et avec toutes les capacités retirées, sauf `DAC_READ_SEARCH` pour Restic (lecture seule de tous les fichiers). Validés sur le dev, sauf Mailu et nœud ami, qui n'y sont pas déployés ;
+- `lk-jwt-service` : utilisateur non root (65532), système de fichiers en lecture seule, aucune capacité ;
+- Tuwunel : seccomp, sans escalade, aucune capacité (il écrit sa base en tant que propriétaire, root) ;
+- `immich-postgres` : seccomp seulement (l'entrypoint de Postgres change d'utilisateur au démarrage) ;
+- `dyndns` (déjà non root) : seccomp, sans escalade, aucune capacité. Non testé sur le dev, où il n'est pas déployé.
+
+Tuwunel, `lk-jwt-service` et `immich-postgres` validés sur le dev (synchronisation automatique de leurs Applications suspendue le temps du test) : Tuwunel ouvre sa base et répond à `/_matrix/client/versions`, `lk-jwt-service` à `/healthz`, Immich se reconnecte à sa base (`/api/server/ping`).
+
+**Pas encore fait** : Pod Security Admission (`baseline` imposé par namespace). Chaque chart tiers est à vérifier un par un.
