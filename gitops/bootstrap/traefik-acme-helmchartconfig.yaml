@@ -111,8 +111,37 @@ spec:
     # is the shared entrypoint every HTTPS service goes through. 0 disables
     # the timeout entirely, matching Apache's own APACHE_BODY_LIMIT=0 fix
     # applied the same day for the same underlying migration.
+    # Security audit 2026-12-14: port 80 answered 404 and no service sent
+    # HSTS. Every certificate comes from DNS-01 (no HTTP-01 challenge on
+    # port 80) and nothing is served over plain HTTP on purpose (Jellyfin's
+    # LAN port 8096 is its own Service), so web redirects everything to
+    # websecure, and websecure adds HSTS to every response.
     ports:
+      web:
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
       websecure:
         transport:
           respondingTimeouts:
             readTimeout: 0s
+        http:
+          middlewares:
+            - kube-system-security-headers@kubernetescrd
+    # Rendered by the Traefik chart itself, so the Middleware exists whenever
+    # Traefik does: an entry point that references a missing Middleware
+    # breaks every route behind it.
+    extraObjects:
+      - apiVersion: traefik.io/v1alpha1
+        kind: Middleware
+        metadata:
+          name: security-headers
+          namespace: kube-system
+        spec:
+          headers:
+            stsSeconds: 31536000
+            stsIncludeSubdomains: true
+            contentTypeNosniff: true
