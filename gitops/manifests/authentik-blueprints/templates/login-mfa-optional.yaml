@@ -74,3 +74,70 @@ data:
           negate: false
           enabled: true
           timeout: 30
+      # MFA mandatory for administrators only (security audit 2026-12-14).
+      # A member of `myown-admins` (or a superuser such as akadmin) holds the keys to everything (Authentik
+      # admin interface, ArgoCD through the cluster, the organization vault);
+      # every login page is public at network level C, so a phished or reused
+      # password must not be enough. The rest of the family keeps password
+      # (or passkey) only, as decided on 2026-08-24.
+      #
+      # Own stage, not the default one: « Default - Authentication flow »
+      # owns default-authentication-mfa-validation and could reset its
+      # attributes. This one asks for a code or a security key and, when the
+      # admin has none yet, makes them enroll one on the spot (configure)
+      # instead of letting them through (skip).
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - TOTP MFA setup flow
+          required: false
+      - model: authentik_blueprints.metaapplyblueprint
+        attrs:
+          identifiers:
+            name: Default - WebAuthn MFA setup flow
+          required: false
+      - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+        id: myown-admin-mfa-validation
+        identifiers:
+          name: myown-admin-mfa-validation
+        attrs:
+          device_classes: ["totp", "webauthn", "static"]
+          not_configured_action: configure
+          configuration_stages:
+            - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]
+            - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]
+          # A code once per 12 hours and per browser, not at every login.
+          last_auth_threshold: hours=12
+      - model: authentik_policies_expression.expressionpolicy
+        id: myown-login-mfa-admins
+        identifiers:
+          name: myown-login-mfa-admins
+        attrs:
+          expression: |
+            # Only administrators go through the MFA stage: members of
+            # myown-admins, and any superuser (akadmin, the bootstrap
+            # account). login-mfa-optional.yaml explains why. Evaluated
+            # after identification (re_evaluate_policies), on the pending user.
+            user = request.context.get("pending_user") or request.user
+            if not user or not user.is_authenticated:
+                return False
+            return user.is_superuser or ak_is_group_member(user, name="myown-admins")
+      - model: authentik_flows.flowstagebinding
+        id: myown-admin-mfa-binding
+        identifiers:
+          target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+          stage: !KeyOf myown-admin-mfa-validation
+          order: 35
+        attrs:
+          evaluate_on_plan: false
+          re_evaluate_policies: true
+          policy_engine_mode: all
+      - model: authentik_policies.policybinding
+        identifiers:
+          policy: !KeyOf myown-login-mfa-admins
+          target: !KeyOf myown-admin-mfa-binding
+          order: 100
+        attrs:
+          negate: false
+          enabled: true
+          timeout: 30
