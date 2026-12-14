@@ -203,11 +203,21 @@ s'était arrêtée.
   appareils MFA, supprimer l'appareil WebAuthn. Une passkey enregistrée
   avant ce blueprint (sans « resident key ») ne sert pas à la connexion
   sans identifiant : la supprimer et la refaire.
-- **Aucune double authentification à la connexion** : l'étape MFA du flow de
-  connexion reste liée mais désactivée par la politique
-  `myown-login-mfa-disabled` (blueprint `login-mfa-optional`). Ne pas
-  supprimer la liaison à la main : un blueprint par défaut d'Authentik peut
-  la recréer sans la politique.
+- **Double authentification à la connexion : pour les admins seulement.**
+  L'étape MFA par défaut du flow de connexion reste liée mais désactivée par
+  la politique `myown-login-mfa-disabled` (blueprint `login-mfa-optional`) ;
+  ne pas supprimer la liaison à la main, un blueprint par défaut d'Authentik
+  peut la recréer sans la politique. Les membres de `myown-admins` et
+  `akadmin` passent par l'étape `myown-admin-mfa-validation` : code TOTP ou
+  clé de sécurité, au plus toutes les 12 heures par navigateur. Un admin sans
+  appareil doit en enregistrer un à sa prochaine connexion (garder une
+  application TOTP sur le téléphone, par exemple Aegis). Appareil perdu :
+  Répertoire → Utilisateurs → l'admin → appareils MFA, le supprimer depuis
+  un autre compte admin, ou depuis `akadmin` ; l'admin en réenregistre un à
+  la connexion suivante.
+- **Appliquer un blueprint modifié** (après la synchronisation de `root`) :
+  `kubectl -n authentik exec deploy/authentik-worker -- ak apply_blueprint
+  mounted/cm-authentik-blueprint-<nom>/<nom>.yaml`.
 
 ## ArgoCD — déploiement GitOps
 
@@ -256,7 +266,11 @@ s'était arrêtée.
 
 ## Vaultwarden — mots de passe
 
-- **Panneau admin** : `https://vaultwarden.<domaine>/admin`
+- **Panneau admin** : `https://vaultwarden.<domaine>/admin`, depuis le LAN
+  ou le VPN d'admin seulement (plages `adminSourceRanges`) ; 403 ailleurs.
+  Sans plages configurées, passer par le cluster :
+  `kubectl -n vaultwarden port-forward svc/vaultwarden 8080:80` puis
+  `http://localhost:8080/admin`.
 - **Jeton** : Secret `vaultwarden/vaultwarden-secrets` →
   `ADMIN_TOKEN`
 - **Actions courantes** : inviter/désactiver un compte, diagnostics serveur.
@@ -654,6 +668,14 @@ Pour une première mise en place (matériel, choix de l'ami, préparation à la 
 Les montées majeures de Postgres sont désactivées (la version suit celle du serveur). Les commits sont en `fix(deps): …` : ils apparaissent dans le CHANGELOG et déclenchent une version de correctif à la release. Vue d'ensemble dans l'issue « Tableau de bord des mises à jour (Renovate) ».
 
 Fusionner une PR la déploie sur le cluster de dev (qui suit `master`) ; la production ne bouge qu'à la release suivante, après validation (`CLAUDE.md`, section Releases). Une PR qui modifie `scripts/install.sh` (k3s, ArgoCD) ne met pas à jour le mini PC : elle change la version d'une installation neuve, la montée de la production reste à faire à la main. De même pour `gitops/bootstrap/` (hors ArgoCD) : une montée de l'image Traefik s'applique à la main sur chaque cluster, en ajoutant ou modifiant le bloc `image:` du `HelmChartConfig` en place (`kubectl edit helmchartconfig traefik -n kube-system`) ; k3s redéploie Traefik seul. Le fichier du dépôt est un modèle (`__DNS_PROVIDER__`, `__ACME_EMAIL__`), ne pas l'appliquer tel quel.
+
+**Appliquer un changement de configuration de Traefik** (par exemple la redirection HTTP et le HSTS du 2026-12-14), depuis la racine du dépôt, à la version voulue — le fournisseur DNS et l'e-mail sont relus dans la configuration en place, comme le fait l'installeur :
+
+```bash
+V="$(kubectl get helmchartconfig traefik -n kube-system -o jsonpath='{.spec.valuesContent}')"; sed -e "s/__DNS_PROVIDER__/$(awk '$1 == "provider:" {print $2; exit}' <<<"$V")/" -e "s/__ACME_EMAIL__/$(awk '$1 == "email:" {print $2; exit}' <<<"$V")/" gitops/bootstrap/traefik-acme-helmchartconfig.yaml | kubectl apply -f -
+```
+
+k3s redéploie Traefik (quelques secondes de coupure).
 
 **Montée majeure de Nextcloud** : sauvegarde Restic juste avant (`kubectl create job -n nextcloud --from=cronjob/nextcloud-restic-backup <nom>`). Une `startupProbe` laisse environ 10 minutes à la migration de la base. Avant qu'elle existe, la sonde de vivacité tuait le conteneur en pleine migration (incident du 2026-11-28, voir `notes-techniques.md`). Si le pod part malgré tout en `CrashLoopBackOff` avec `needsDbUpgrade: true` :
 
