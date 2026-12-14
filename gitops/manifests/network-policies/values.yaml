@@ -1,0 +1,4 @@
+# Namespaces autorisés en plus du namespace lui-même et de kube-system
+# (Traefik, ServiceLB, CoreDNS) : par exemple monitoring pour un service dont
+# Prometheus lit les métriques.
+allowFromNamespaces: []

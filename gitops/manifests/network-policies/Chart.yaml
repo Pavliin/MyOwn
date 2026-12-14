@@ -1,0 +1,5 @@
+apiVersion: v2
+name: network-policies
+description: Manifestes MyOwn (network-policies) — cloisonnement réseau d'un namespace, source ajoutée à chaque Application (gitops/apps).
+type: application
+version: 1.0.0
