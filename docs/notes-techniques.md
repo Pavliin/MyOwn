@@ -1766,3 +1766,13 @@ Testé sur le dev, même chemin qu'une installation existante (fichier ajouté d
 **Clé partagée WireGuard** (`wireguard-setup.sh`, `wireguard-mail-relay-setup.sh`, `noeud-ami.sh`) : les trois tunnels reposaient sur le seul échange Curve25519, qu'un futur ordinateur quantique casserait. Le trafic enregistré aujourd'hui deviendrait alors lisible : copie des sauvegardes (déjà chiffrées par Restic), courrier entre le relais et le serveur, accès d'administration. Chaque nouveau pair reçoit maintenant une `PresharedKey` (`wg genpsk`), mélangée à la clé de session ; c'est la protection post-quantique prévue par WireGuard lui-même. Format vérifié dans un conteneur de test, avec deux namespaces réseau et un tunnel réel : le tunnel monte avec la même clé des deux côtés et ne monte pas si elles diffèrent. Les scripts eux-mêmes (sudo, VPS) ne sont pas rejoués. Pairs existants : procédure manuelle dans `manuel-admin.md`, section WireGuard.
 
 Piège rencontré pendant le test : dans un conteneur Docker de cette machine, `wg setconf wg0 <fichier>` échouait en « fopen: Permission denied », quel que soit le dossier. La configuration passée par `/dev/stdin` fonctionne.
+
+## Audit de sécurité : chaîne CI (2026-12-14)
+
+`zizmor` (audit des workflows GitHub Actions) relevait trois choses dans `.github/workflows/lint.yml` :
+
+- les actions étaient référencées par tag (`@v4`) : un tag se déplace, et une action compromise s'exécuterait dans la CI. Elles sont maintenant épinglées par empreinte de commit, avec la version en commentaire. Renovate les tient à jour (`helpers:pinGitHubActionDigests` dans `renovate.json`) ;
+- le jeton n'avait aucune permission explicite, donc les permissions par défaut du dépôt. Il est désormais en lecture seule (`permissions: contents: read`) en tête de workflow ; `commitlint` garde en plus `pull-requests: read` ;
+- `actions/checkout` laissait le jeton dans `.git/config`. Il ne le fait plus (`persist-credentials: false`), puisqu'aucun job ne pousse.
+
+L'impact restait faible : la CI n'a aucun secret et ne déploie rien. Les noms des jobs, exigés par la protection de `master`, sont inchangés. Après la modification, `zizmor` ne relève plus rien.
