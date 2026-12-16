@@ -290,6 +290,22 @@ s'était arrêtée.
   occ config:system:set trusted_domains <index> --value=<domaine>
   ```
 
+- **Tâches de fond (cron)** : un conteneur `nextcloud-cron` du pod lance
+  `cron.php` toutes les 5 minutes (rafraîchissement des abonnements d'agenda,
+  rappels, corbeille, versions…). Pour vérifier qu'il tourne :
+
+  ```bash
+  occ config:app:get core backgroundjobs_mode   # doit afficher « cron »
+  occ config:app:get core lastcron              # horodatage Unix, < 5 min
+  occ background-job:list --limit=20            # last_run récents, pas 1970
+  kubectl logs -n nextcloud deploy/nextcloud -c nextcloud-cron
+  ```
+
+  Dans l'interface, Paramètres d'administration → Paramètres de base →
+  Tâches de fond : « Cron » doit être coché, avec une dernière exécution de
+  moins de 5 minutes. Pour forcer une tâche précise tout de suite (par
+  exemple un abonnement) : `occ background-job:execute <id> --force-execute`,
+  l'identifiant venant de `occ background-job:list --class=<classe>`.
 - Toute commande `occ` lancée via `kubectl exec` s'exécute en `root`, pas en
   `www-data` — penser à `chown -R www-data:www-data` après toute action qui
   touche des fichiers sur le volume.

@@ -113,6 +113,14 @@ spec:
                 php occ config:system:set trusted_domains 1 --value=nextcloud.{{ include "myown.domain" . }}
                 for i in 2 3 4 5 6 7 8 9; do php occ config:system:delete trusted_domains "$i" >/dev/null 2>&1 || true; done
                 php occ config:system:set overwrite.cli.url --value=https://nextcloud.{{ include "myown.domain" . }}
+                # Tâches de fond par le cron système (conteneur « cron » plus
+                # bas), pas en mode AJAX : sans ça, seule une tâche tourne à
+                # chaque fois qu'un navigateur ouvre une page (rafraîchissement
+                # des abonnements d'agenda, rappels, corbeille, versions…
+                # jamais exécutés en prod, voir notes-techniques.md). cron.php
+                # lancé en ligne de commande bascule déjà le mode tout seul ;
+                # on le fixe aussi ici pour ne pas dépendre de ce comportement.
+                php occ background:cron
             # Real bug found live (2026-08-24): .well-known/carddav and
             # /caldav redirect to http://, not https:// — Apache's own
             # mod_rewrite builds that redirect's absolute URL itself
@@ -143,6 +151,14 @@ spec:
           phpClientHttpsFix:
             enabled: true
             protocol: https
+          # Conteneur « cron » dans le pod Nextcloud : même image, mêmes
+          # volumes, lance /cron.sh (busybox crond, `php -f cron.php` toutes
+          # les 5 minutes en www-data). Sidecar plutôt que CronJob : le
+          # volume est un hostPath partagé tel quel, et crond tourne en root
+          # comme le conteneur principal.
+          cronjob:
+            enabled: true
+            type: sidecar
           internalDatabase:
             enabled: false
           postgresql:
