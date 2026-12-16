@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.47](https://github.com/Pavliin/MyOwn/compare/v0.1.46...v0.1.47) (2026-12-16)
+
+### Correctifs
+
+* **nextcloud:** run background jobs with a system cron ([709f4e5](https://github.com/Pavliin/MyOwn/commit/709f4e58ee50a01d13310d37c33c75bd335acbca))
 ## [0.1.46](https://github.com/Pavliin/MyOwn/compare/v0.1.45...v0.1.46) (2026-12-09)
 
 ### Fonctionnalités
