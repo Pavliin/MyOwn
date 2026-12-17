@@ -1,2 +1,6 @@
 # Fourni par l'Application parente (gitops/apps, valeur `domain`).
 domain: ""
+# Plages autorisées à ouvrir le panneau /admin (valeur `adminSourceRanges` de
+# gitops/apps : LAN, VPN d'admin). Vide : /admin n'est joignable par aucune
+# adresse via Traefik, seulement par `kubectl port-forward` (manuel-admin.md).
+adminSourceRanges: []

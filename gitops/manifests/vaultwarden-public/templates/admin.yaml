@@ -1,0 +1,48 @@
+{{- /*
+Panneau /admin de Vaultwarden, hors d'internet (audit de sécurité du
+2026-12-14) : il répondait depuis n'importe où, protégé par le seul
+ADMIN_TOKEN. Un Ingress plus précis que celui de vaultwarden-public
+(Traefik donne la priorité à la règle la plus longue) passe /admin par un
+filtre d'adresses : les plages `adminSourceRanges` (LAN, VPN d'admin), ou
+aucune adresse quand la liste est vide (127.0.0.1 n'atteint jamais Traefik
+par son Service). Même mécanisme que gitops/manifests/admin-access, qui
+s'appuie sur externalTrafficPolicy: Local pour voir l'adresse réelle.
+*/ -}}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: vaultwarden-admin-only
+spec:
+  ipAllowList:
+    sourceRange:
+      {{- if .Values.adminSourceRanges }}
+      {{- toYaml .Values.adminSourceRanges | nindent 6 }}
+      {{- else }}
+      - 127.0.0.1/32
+      {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vaultwarden-admin
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+    traefik.ingress.kubernetes.io/router.tls.domains.0.main: {{ .Values.domain }}
+    traefik.ingress.kubernetes.io/router.tls.domains.0.sans: "*.{{ .Values.domain }}"
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-vaultwarden-admin-only@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - vaultwarden.{{ .Values.domain }}
+  rules:
+    - host: vaultwarden.{{ .Values.domain }}
+      http:
+        paths:
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: vaultwarden
+                port:
+                  number: 80
