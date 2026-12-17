@@ -43,9 +43,17 @@ spec:
             myown/noeud-ami: {{ $name }}
         spec:
           restartPolicy: Never
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           containers:
             - name: copie
               image: restic/restic:0.20.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["DAC_READ_SEARCH"]
               env:
                 - name: RESTIC_REPOSITORY
                   value: {{ printf "%s/%s/" (trimSuffix "/" $.Values.url) $name | quote }}

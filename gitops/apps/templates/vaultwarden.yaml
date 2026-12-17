@@ -71,6 +71,7 @@ spec:
         valuesObject:
           domain: {{ include "myown.domain" . }}
           adminSourceRanges: {{ toJson .Values.adminSourceRanges }}
+    {{- include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
   destination:
     server: https://kubernetes.default.svc
     namespace: vaultwarden

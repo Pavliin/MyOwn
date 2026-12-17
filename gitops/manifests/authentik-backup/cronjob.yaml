@@ -23,9 +23,16 @@ spec:
           # themselves are already reproducible from git,
           # not runtime state. So this backup is pg_dump only, no /data
           # PVC to mount alongside it, unlike Nextcloud/Immich.
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           initContainers:
             - name: pg-dump
               image: postgres:17-alpine
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               env:
                 - name: PGPASSWORD
                   valueFrom:
@@ -42,6 +49,11 @@ spec:
           containers:
             - name: restic-backup
               image: restic/restic:0.20.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["DAC_READ_SEARCH"]
               env:
                 - name: RESTIC_REPOSITORY
                   value: /repo

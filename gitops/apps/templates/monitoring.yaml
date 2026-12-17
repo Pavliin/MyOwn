@@ -28,6 +28,7 @@ spec:
             ingress:
               enabled: false
     {{- include "myown.adminAccessSource" (dict "root" . "prefix" "grafana" "service" "monitoring-grafana" "port" 80) | nindent 4 }}
+    {{- include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

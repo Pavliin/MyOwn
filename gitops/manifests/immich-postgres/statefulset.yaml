@@ -13,6 +13,10 @@ spec:
       labels:
         app: immich-postgres
     spec:
+      # Durcissement (audit de sécurité du 2026-12-14).
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           # Official Immich Postgres image (standard postgres image + the

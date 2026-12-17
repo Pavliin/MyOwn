@@ -140,6 +140,7 @@ spec:
       helm:
         valuesObject:
           domain: {{ include "myown.domain" . }}
+    {{- include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
   destination:
     server: https://kubernetes.default.svc
     namespace: livekit

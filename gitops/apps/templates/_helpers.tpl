@@ -25,3 +25,20 @@ Usage : {{ include "myown.adminAccessSource" (dict "root" . "prefix" "grafana" "
       service: {{ .service }}
       port: {{ .port }}
 {{- end -}}
+
+{{/*
+Source « cloisonnement réseau » d'une Application : NetworkPolicies du
+namespace de destination (chart gitops/manifests/network-policies) — refus
+de tout trafic entrant sauf depuis le namespace lui-même et kube-system
+(Traefik). Usage : {{ include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
+ou, avec des namespaces autorisés en plus :
+(dict "root" . "allowFrom" (list "monitoring")).
+*/}}
+{{- define "myown.networkPolicySource" -}}
+- repoURL: {{ .root.Values.repoURL }}
+  targetRevision: {{ .root.Values.revision }}
+  path: gitops/manifests/network-policies
+  helm:
+    valuesObject:
+      allowFromNamespaces: {{ toJson (default (list) .allowFrom) }}
+{{- end -}}

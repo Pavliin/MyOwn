@@ -21,9 +21,16 @@ spec:
           # Plain postgres:14-alpine (not the immich-app vector-extension
           # image) is enough for pg_dump: dumping doesn't need the
           # extension binaries loaded, only restoring into one would.
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           initContainers:
             - name: pg-dump
               image: postgres:14-alpine
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               env:
                 - name: PGPASSWORD
                   valueFrom:
@@ -40,6 +47,11 @@ spec:
           containers:
             - name: restic-backup
               image: restic/restic:0.20.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                  add: ["DAC_READ_SEARCH"]
               env:
                 - name: RESTIC_REPOSITORY
                   value: /repo

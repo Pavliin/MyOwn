@@ -43,9 +43,17 @@ spec:
       # instead of relying on explicit env vars always winning the
       # precedence race.
       enableServiceLinks: false
+      # Durcissement (audit de sécurité du 2026-12-14).
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: tuwunel
           image: ghcr.io/matrix-construct/tuwunel:v1.8.3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           # Config lives entirely in a mounted file (templates/configmap.yaml,
           # secrets beside it as *_file paths) rather than individual TUWUNEL_* env vars — the [[global.identity_provider]]
           # block needed for SSO can't be set via env vars at all (array-of-tables,

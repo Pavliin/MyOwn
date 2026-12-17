@@ -657,6 +657,14 @@ Pour une première mise en place (matériel, choix de l'ami, préparation à la 
 
 **Changer de nœud ami** : `MYOWN_AMI_RENOUVELER=1 sudo scripts/noeud-ami.sh brancher` émet de nouvelles clés, et l'ancien nœud ne peut plus se connecter. Le nouveau nœud reçoit tout à la première copie.
 
+## Cloisonnement réseau (NetworkPolicies)
+
+Chaque namespace d'application refuse le trafic entrant qui ne vient ni de lui-même ni de `kube-system` (Traefik), sauf Mailu, qui a ses propres règles (`gitops/manifests/network-policies`, `notes-techniques.md`).
+
+- **Un service n'arrive plus à en joindre un autre** : passer par son nom public `<service>.<domaine>` (CoreDNS le renvoie vers Traefik, autorisé partout), ou autoriser le namespace appelant : `(dict "root" . "allowFrom" (list "<namespace>"))` dans l'`include "myown.networkPolicySource"` de l'Application appelée.
+- **Voir les règles d'un namespace** : `kubectl get networkpolicy -n <namespace>`.
+- **Un pod qui vient de démarrer peut être refusé quelques secondes** : les CronJobs (`OnFailure`) et les applications réessaient d'eux-mêmes, un échec isolé au démarrage n'est pas une panne.
+
 ## Mises à jour des briques
 
 **Renovate** (GitHub App, configuration `renovate.json`) ouvre, chaque lundi avant 9 h, une PR par nouvelle version détectée. Rien n'est fusionné automatiquement. Ce qu'il suit :

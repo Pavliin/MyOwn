@@ -7,15 +7,16 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  source:
-    repoURL: {{ .Values.repoURL }}
-    targetRevision: {{ .Values.revision }}
-    path: gitops/manifests/aide
-    helm:
-      valuesObject:
-        domain: {{ include "myown.domain" . }}
-        repoURL: {{ .Values.repoURL }}
-        revision: {{ .Values.revision }}
+  sources:
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.revision }}
+      path: gitops/manifests/aide
+      helm:
+        valuesObject:
+          domain: {{ include "myown.domain" . }}
+          repoURL: {{ .Values.repoURL }}
+          revision: {{ .Values.revision }}
+    {{- include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
   destination:
     server: https://kubernetes.default.svc
     namespace: aide
