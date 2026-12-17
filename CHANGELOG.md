@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.49](https://github.com/Pavliin/MyOwn/compare/v0.1.48...v0.1.49) (2026-12-17)
+
+### Fonctionnalités
+
+* **authentik:** require MFA at login for administrators ([15f76ed](https://github.com/Pavliin/MyOwn/commit/15f76ed4f70da42453673b457ac364bf47204e14))
+* **gitops:** isolate each application namespace with NetworkPolicies ([9c96412](https://github.com/Pavliin/MyOwn/commit/9c964129090c6f96cff00483fca988462228f400))
+* **install:** encrypt Secrets at rest in the k3s datastore ([386b0d6](https://github.com/Pavliin/MyOwn/commit/386b0d67cb7f54f03581a8dc9bb7b5d59ec26d7a))
+* **wireguard:** add a preshared key to every new tunnel peer ([d2ddb14](https://github.com/Pavliin/MyOwn/commit/d2ddb148e1f64778a643e174413b5f6265ab4f7c))
+
+### Correctifs
+
+* **gitops:** harden the security context of backup jobs and own workloads ([7a8ca96](https://github.com/Pavliin/MyOwn/commit/7a8ca96a1727554489af4d43bae840ff88224d36))
+* **traefik:** redirect HTTP to HTTPS and send HSTS ([6cf3b05](https://github.com/Pavliin/MyOwn/commit/6cf3b055406f2e1f055e74132fb1fb996c93fedb))
+* **vaultwarden:** keep the /admin panel off the internet ([2f47ef1](https://github.com/Pavliin/MyOwn/commit/2f47ef114088f83e298921c6cfb720c3b6eae121))
+
+### Documentation
+
+* **notes:** keep the webcal refresh note free of installation details ([29dab84](https://github.com/Pavliin/MyOwn/commit/29dab844f906af090cbead29544996c5e1f0cdbf))
+* record admin MFA, Vaultwarden admin filter and HSTS ([a8c1421](https://github.com/Pavliin/MyOwn/commit/a8c1421b396a488cacaa2de53a722e3377677fc0))
+* record namespace isolation and pod hardening ([430a4e6](https://github.com/Pavliin/MyOwn/commit/430a4e65f7f184114c8baf9e545ea97fb12fb500))
+* record Secrets encryption, WireGuard preshared keys and disk encryption ([092da5d](https://github.com/Pavliin/MyOwn/commit/092da5d18b11e049bd33dc02fb2211b3818a2853))
+* record the CI hardening ([778411d](https://github.com/Pavliin/MyOwn/commit/778411d1b7a3ad13a61a99a8d3fdbc87b39ab29d))
 ## [0.1.48](https://github.com/Pavliin/MyOwn/compare/v0.1.47...v0.1.48) (2026-12-17)
 
 ### Correctifs
