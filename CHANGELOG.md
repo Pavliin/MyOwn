@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.50](https://github.com/Pavliin/MyOwn/compare/v0.1.49...v0.1.50) (2026-12-17)
+
+### Fonctionnalités
+
+* **nextcloud:** each account only sees the members of its groups ([a2e8c59](https://github.com/Pavliin/MyOwn/commit/a2e8c592f14ffbbb4eb0aff1f971d26f839e0133))
 ## [0.1.49](https://github.com/Pavliin/MyOwn/compare/v0.1.48...v0.1.49) (2026-12-17)
 
 ### Fonctionnalités
