@@ -161,6 +161,15 @@ sudo sysctl --system
 
 Contournement à retirer dès que k3s embarque un containerd corrigé — détail dans `notes-techniques.md` (« Noyau 7.0.0-44 : AppArmor bloque les signaux dans les conteneurs »).
 
+### 14.1 bis Chiffrement du disque
+
+Les Secrets du cluster sont chiffrés par k3s (l'installeur s'en charge), mais pas les données : photos, fichiers, mails, bases. Si le mini PC est volé, elles sont lisibles. À décider **à l'installation d'Ubuntu**, car le chiffrement d'un disque existant demande de tout réinstaller :
+
+1. Dans l'installeur d'Ubuntu : « Fonctionnalités avancées » → « Utiliser LVM et le chiffrement » (LUKS). Noter la phrase de passe dans le coffre Vaultwarden de l'organisation.
+2. Pour que le serveur redémarre seul après une coupure de courant, sans qu'on tape la phrase de passe : déverrouillage par la puce TPM2 du mini PC, `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/<partition LUKS>` (la phrase de passe reste valable en secours).
+
+Contrepartie de la TPM2 : la machine volée entière démarre encore, mais le disque retiré et lu ailleurs ne l'est plus. C'est le compromis visé : un cambriolage emporte souvent tout, mais une revente ou un recyclage du disque ne doit rien exposer. Non testé sur le mini PC à l'écriture de cette section.
+
 ### 14.2 Traefik — pas à déployer, à reconfigurer
 
 k3s embarque Traefik par défaut (contrairement à k3d qui ne fournit qu'un load balancer nu) — inutile de le déployer via GitOps. Le Service Traefik généré par le Helm-controller de k3s écoute déjà nativement sur 80/443 (couvre le port 443 littéral requis par LiveKit/MatrixRTC, section 4 — rien à faire pour ça).

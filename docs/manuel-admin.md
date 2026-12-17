@@ -553,6 +553,26 @@ Si rien n'arrive : `kubectl logs -n job-alerts job/<le Job en échec>`. Les caus
 - **Limitation actuelle** : seul l'usage en LAN a été validé ; l'accès
   depuis l'extérieur demande encore une redirection de port sur la
   box.
+- **Clé partagée (PresharedKey)** : depuis le 2026-12-14, chaque nouveau
+  pair des trois tunnels (VPN d'admin, relais mail, nœud ami) reçoit une
+  clé partagée en plus des clés Curve25519 : le trafic enregistré
+  aujourd'hui reste illisible pour un futur ordinateur quantique
+  (`notes-techniques.md`). Un pair créé avant n'en a pas ; pour lui en
+  donner une, la poser **des deux côtés en même temps** (si elles
+  diffèrent, le tunnel ne monte plus) :
+  1. `wg genpsk` sur le serveur, une fois par pair ;
+  2. `PresharedKey = <clé>` dans le bloc `[Peer]` de ce pair, dans
+     `/etc/wireguard/<interface>.conf` côté serveur, puis
+     `sudo bash -c "wg syncconf <interface> <(wg-quick strip <interface>)"` ;
+  3. la même ligne dans le bloc `[Peer]` de la config de l'appareil
+     (appli WireGuard : modifier le tunnel) ;
+  4. `sudo wg show <interface> preshared-keys` ne doit plus afficher
+     `(none)` pour ce pair, et la dernière poignée de main doit être
+     récente ; puis `sudo scripts/host-config-backup.sh sauver`.
+
+  Nœud ami : `MYOWN_AMI_RENOUVELER=1 sudo scripts/noeud-ami.sh brancher`
+  refait toutes les clés, clé partagée comprise, puis copier la nouvelle
+  config sur le nœud ami.
 
 ## Watchdog — redémarrage automatique de k3s
 
@@ -664,6 +684,22 @@ Chaque namespace d'application refuse le trafic entrant qui ne vient ni de lui-m
 - **Un service n'arrive plus à en joindre un autre** : passer par son nom public `<service>.<domaine>` (CoreDNS le renvoie vers Traefik, autorisé partout), ou autoriser le namespace appelant : `(dict "root" . "allowFrom" (list "<namespace>"))` dans l'`include "myown.networkPolicySource"` de l'Application appelée.
 - **Voir les règles d'un namespace** : `kubectl get networkpolicy -n <namespace>`.
 - **Un pod qui vient de démarrer peut être refusé quelques secondes** : les CronJobs (`OnFailure`) et les applications réessaient d'eux-mêmes, un échec isolé au démarrage n'est pas une panne.
+
+## Chiffrement au repos
+
+- **Secrets du cluster** : depuis le 2026-12-14, `scripts/install.sh` lance
+  k3s avec `secrets-encryption` (fichier
+  `/etc/rancher/k3s/config.yaml.d/myown-securite.yaml`) et rechiffre les
+  Secrets existants à la première relance. Vérifier :
+  `sudo k3s secrets-encrypt status` doit afficher `Encryption Status:
+  Enabled` et `Current Rotation Stage: reencrypt_finished`. La clé est sur
+  le même disque (`/var/lib/rancher/k3s/server/cred`) : cela protège une
+  copie de la base, pas le vol de la machine. La sauvegarde des secrets
+  (`secrets-backup`) n'est pas concernée : elle lit les Secrets par l'API.
+- **Changer la clé** (après une fuite supposée de la base, par exemple) :
+  `sudo k3s secrets-encrypt rotate-keys`.
+- **Disque** : voir `manuel-installation.md`, section « Chiffrement du
+  disque ».
 
 ## Mises à jour des briques
 

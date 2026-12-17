@@ -158,6 +158,7 @@ if [ "$TARGET" = "k3d" ]; then
       -p "${MYOWN_PORT_443:-443}:443@loadbalancer" \
       -p "${MYOWN_PORT_LIVEKIT_WS:-7880}:7880@loadbalancer" -p "${MYOWN_PORT_LIVEKIT_TCP:-7881}:7881@loadbalancer" \
       -p "${MYOWN_PORT_LIVEKIT_UDP:-7882}:7882/udp@loadbalancer" \
+      --k3s-arg "--secrets-encryption@server:0" \
       --wait
   fi
   kubectl config use-context "k3d-${CLUSTER_NAME}"
@@ -230,9 +231,28 @@ else
     echo "Déjà configurés."
   fi
 
+  step "Chiffrement des Secrets du cluster"
+  # Sans ce réglage, k3s garde les Secrets en clair dans sa base
+  # (/var/lib/rancher/k3s/server/db) : mots de passe Restic, clés OIDC,
+  # identifiants du fournisseur DNS. Chiffrés en AES-CBC, clé dans
+  # /var/lib/rancher/k3s/server/cred (audit de sécurité du 2026-12-14).
+  # Protège une copie de la base seule ; le vol du disque entier relève du
+  # chiffrement du disque (manuel, section Chiffrement au repos).
+  ENC_CFG=/etc/rancher/k3s/config.yaml.d/myown-securite.yaml
+  ENC_WANT="secrets-encryption: true"
+  ENC_NEW=0
+  if [ "$(sudo cat "$ENC_CFG" 2>/dev/null)" != "$ENC_WANT" ]; then
+    sudo mkdir -p /etc/rancher/k3s/config.yaml.d
+    echo "$ENC_WANT" | sudo tee "$ENC_CFG" >/dev/null
+    ENC_NEW=1
+    echo "Activé (prend effet au démarrage de k3s)."
+  else
+    echo "Déjà activé."
+  fi
+
   step "Installation de k3s"
-  if systemctl is-active --quiet k3s && [ "$DNS_CHANGED" = 1 ]; then
-    echo "Redémarrage de k3s pour appliquer les résolveurs (les conteneurs continuent de tourner)..."
+  if systemctl is-active --quiet k3s && { [ "$DNS_CHANGED" = 1 ] || [ "$ENC_NEW" = 1 ]; }; then
+    echo "Redémarrage de k3s pour appliquer sa configuration (les conteneurs continuent de tourner)..."
     sudo systemctl restart k3s
   fi
   if systemctl is-active --quiet k3s; then
@@ -256,6 +276,16 @@ else
     sleep 3
   done
   kubectl wait --for=condition=Ready node --all --timeout=60s
+  # Cluster existant passé au chiffrement : les Secrets déjà en base restent
+  # en clair tant qu'ils ne sont pas réécrits. rotate-keys génère une clé et
+  # rechiffre tout (k3s ≥ 1.28) ; sur une installation neuve, rien à faire.
+  if [ "$ENC_NEW" = 1 ] && ! sudo k3s secrets-encrypt status 2>/dev/null | grep -q "reencrypt_finished"; then
+    for _ in $(seq 1 30); do sudo k3s secrets-encrypt status >/dev/null 2>&1 && break; sleep 2; done
+    if sudo k3s secrets-encrypt status 2>/dev/null | grep -q "Encryption Status: Enabled"; then
+      echo "Rechiffrement des Secrets existants..."
+      sudo k3s secrets-encrypt rotate-keys
+    fi
+  fi
 
   if [ -n "${MYOWN_SECRETS_FROM:-}" ]; then
     step "Reprise : Secrets depuis la sauvegarde hors machine"

@@ -69,6 +69,10 @@ if [ -z "$LIVE" ]; then
   SERVER_PUB="$(echo "$SERVER_PRIV" | wg pubkey)"
   PEER_PRIV="$(wg genkey)"
   PEER_PUB="$(echo "$PEER_PRIV" | wg pubkey)"
+  # PresharedKey : couche symétrique en plus de l'échange Curve25519, qui
+  # garde le trafic enregistré aujourd'hui illisible par un futur ordinateur
+  # quantique (audit de sécurité du 2026-12-14). Une par pair.
+  PEER_PSK="$(wg genpsk)"
   SERVER_IP="${SUBNET}.1"
   PEER_IP="${SUBNET}.2"
 
@@ -81,6 +85,7 @@ ListenPort = $PORT
 [Peer]
 # $PEER_NAME
 PublicKey = $PEER_PUB
+PresharedKey = $PEER_PSK
 AllowedIPs = ${PEER_IP}/32
 EOF
 else
@@ -93,6 +98,7 @@ else
   PEER_IP="${SUBNET}.$((LAST_OCTET + 1))"
   PEER_PRIV="$(wg genkey)"
   PEER_PUB="$(echo "$PEER_PRIV" | wg pubkey)"
+  PEER_PSK="$(wg genpsk)"
 
   {
     echo "$DECRYPTED"
@@ -100,6 +106,7 @@ else
     echo "[Peer]"
     echo "# $PEER_NAME"
     echo "PublicKey = $PEER_PUB"
+    echo "PresharedKey = $PEER_PSK"
     echo "AllowedIPs = ${PEER_IP}/32"
   } > "$WORKDIR/$IFACE.conf"
 fi
@@ -146,6 +153,7 @@ Address = ${PEER_IP}/32
 
 [Peer]
 PublicKey = $SERVER_PUB
+PresharedKey = $PEER_PSK
 Endpoint = $VPS_ENDPOINT
 AllowedIPs = ${SUBNET}.0/24
 PersistentKeepalive = 25

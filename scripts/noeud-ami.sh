@@ -84,7 +84,7 @@ cmd_brancher() {
     bash "$REPO_ROOT/scripts/host-config-backup.sh" restaurer
   fi
 
-  local new=0 server_priv peer_priv="" peer_pub
+  local new=0 server_priv peer_priv="" peer_pub peer_psk=""
   if [ ! -f "$LIVE_CONF" ] || [ "${MYOWN_AMI_RENOUVELER:-0}" = 1 ]; then
     step "Tunnel $IFACE : nouvelles clés"
     new=1
@@ -95,6 +95,9 @@ cmd_brancher() {
     fi
     peer_priv="$(wg genkey)"
     peer_pub="$(wg pubkey <<<"$peer_priv")"
+    # Couche symétrique en plus de Curve25519 : la copie qui transite reste
+    # illisible pour un futur ordinateur quantique (audit du 2026-12-14).
+    peer_psk="$(wg genpsk)"
     umask 077
     install -d -m 700 /etc/wireguard
     # Le nœud ami ne peut rien ouvrir vers ce serveur : seules passent les
@@ -112,6 +115,7 @@ PreDown = iptables -D INPUT -i %i -m conntrack --ctstate NEW -j DROP; iptables -
 [Peer]
 # noeud-ami
 PublicKey = $peer_pub
+PresharedKey = $peer_psk
 AllowedIPs = $SUBNET.2/32
 EOF
     mv "$LIVE_CONF.new" "$LIVE_CONF"
@@ -151,6 +155,7 @@ Address = $SUBNET.2/24
 
 [Peer]
 PublicKey = $(wg pubkey <<<"$server_priv")
+PresharedKey = $peer_psk
 Endpoint = $endpoint
 AllowedIPs = $SUBNET.1/32
 PersistentKeepalive = 25
