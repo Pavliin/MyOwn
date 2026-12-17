@@ -121,6 +121,16 @@ spec:
                 # lancé en ligne de commande bascule déjà le mode tout seul ;
                 # on le fixe aussi ici pour ne pas dépendre de ce comportement.
                 php occ background:cron
+                # Abonnements d'agenda rafraîchis toutes les heures, pas une
+                # fois par jour (défaut). Le flux peut demander son propre
+                # intervalle (REFRESH-INTERVAL / X-PUBLISHED-TTL), mais
+                # Nextcloud 35 ne le lit pas : il cherche la propriété sur
+                # chaque événement découpé, pas sur le VCALENDAR du flux.
+                php occ config:app:set dav calendarSubscriptionRefreshRate --value=PT1H
+                # Fil d'actualités de nextcloud.com : sans intérêt pour la
+                # famille, et son Crawler a bloqué un cœur à 100 % dès le
+                # premier passage du cron (2026-12-16, notes-techniques.md).
+                php occ app:disable nextcloud_announcements || true
             # Real bug found live (2026-08-24): .well-known/carddav and
             # /caldav redirect to http://, not https:// — Apache's own
             # mod_rewrite builds that redirect's absolute URL itself
