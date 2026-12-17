@@ -1784,3 +1784,16 @@ Piège rencontré pendant le test : dans un conteneur Docker de cette machine, `
 - `actions/checkout` laissait le jeton dans `.git/config`. Il ne le fait plus (`persist-credentials: false`), puisqu'aucun job ne pousse.
 
 L'impact restait faible : la CI n'a aucun secret et ne déploie rien. Les noms des jobs, exigés par la protection de `master`, sont inchangés. Après la modification, `zizmor` ne relève plus rien.
+
+## Nextcloud : chaque compte ne voit que les membres de ses groupes (2026-12-17)
+
+Par défaut, Nextcloud montre à tout compte la liste de tous les autres : suggestions de partage (Fichiers, Notes, Agenda), carnet d'adresses système « comptes de l'instance » exposé en CardDAV (`z-server-generated--system`), et nom ou identifiant tapé en entier. Gênant dès qu'un compte n'est pas de la famille : invité, ou compte de démonstration demandé par Google Play pour examiner les applis Android, qu'une personne extérieure utilise réellement.
+
+Deux réglages, posés à chaque démarrage par le hook de `gitops/apps/templates/nextcloud.yaml` :
+
+- `shareapi_restrict_user_enumeration_to_group=yes` : un compte ne voit que les membres de ses propres groupes. Nextcloud applique aussi ce filtre au carnet système (CardDAV), pas seulement aux suggestions ;
+- `shareapi_restrict_user_enumeration_full_match=no` : sans lui, taper le nom complet, l'identifiant ou l'adresse exacts d'un compte le fait apparaître malgré le premier réglage.
+
+Testé sur le dev avec deux comptes fictifs, l'un seul dans un groupe `demo`, l'autre dans `famille` avec deux comptes de test (API `sharees` et `PROPFIND` du carnet système, puis dans les applis Contacts et Notes sur l'émulateur). Avant : chacun voit les quatre comptes partout. Après : le compte `demo` ne voit que lui-même, dans le carnet comme dans les suggestions, même en tapant un nom complet ; les trois comptes de `famille` continuent de se voir.
+
+**Condition** : tous les membres de la famille doivent partager le groupe `famille`, sinon ils ne se voient plus pour partager. C'était déjà l'étape 4 de l'enrôlement (`manuel-admin.md`, pour le dossier Mediatheque), mais elle s'oublie facilement : vérifier `occ group:list` avant de déployer ce changement sur une installation existante.

@@ -66,8 +66,10 @@ des services — l'administration d'Uptime Kuma n'y est pas accessible.
    à chaque service — le compte s'y crée automatiquement à la première
    connexion.
 4. **Après sa première connexion à Nextcloud**, l'ajouter au groupe
-   `famille`, sans quoi le dossier partagé **Mediatheque** (et donc l'ajout
-   de contenu à Jellyfin) lui reste invisible. Le compte SSO a un
+   `famille`. Sans quoi le dossier partagé **Mediatheque** (et donc l'ajout
+   de contenu à Jellyfin) lui reste invisible, et ni elle ni le reste de la
+   famille ne se voient pour partager : chaque compte ne voit que les membres
+   de ses groupes (`notes-techniques.md`). Le compte SSO a un
    identifiant opaque, à retrouver d'abord (voir la section Nextcloud) :
 
    ```bash

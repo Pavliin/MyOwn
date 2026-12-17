@@ -131,6 +131,16 @@ spec:
                 # famille, et son Crawler a bloqué un cœur à 100 % dès le
                 # premier passage du cron (2026-12-16, notes-techniques.md).
                 php occ app:disable nextcloud_announcements || true
+                # Chaque compte ne voit que les membres de ses groupes :
+                # suggestions de partage, carnet « comptes de l'instance »
+                # (CardDAV), et même un nom ou un identifiant tapé en entier.
+                # Par défaut, tout compte voit la liste de tous les autres.
+                # La famille partage le groupe « famille » et continue de se
+                # voir ; un compte à part (démonstration pour l'examen Google
+                # Play, invité) ne voit personne. Tout membre de la famille
+                # doit donc être dans « famille » (manuel-admin.md).
+                php occ config:app:set core shareapi_restrict_user_enumeration_to_group --value=yes
+                php occ config:app:set core shareapi_restrict_user_enumeration_full_match --value=no
             # Real bug found live (2026-08-24): .well-known/carddav and
             # /caldav redirect to http://, not https:// — Apache's own
             # mod_rewrite builds that redirect's absolute URL itself
