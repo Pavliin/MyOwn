@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.48](https://github.com/Pavliin/MyOwn/compare/v0.1.47...v0.1.48) (2026-12-17)
+
+### Correctifs
+
+* **nextcloud:** refresh calendar subscriptions hourly, drop the announcements app ([8fe15b8](https://github.com/Pavliin/MyOwn/commit/8fe15b8752cdacd770934dc715b11a1351b40a3c))
 ## [0.1.47](https://github.com/Pavliin/MyOwn/compare/v0.1.46...v0.1.47) (2026-12-16)
 
 ### Correctifs
