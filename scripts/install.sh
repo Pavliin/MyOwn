@@ -56,7 +56,8 @@
 #   MYOWN_ADMIN_EMAIL       e-mail de l'admin : requis sur une installation neuve
 #                           (compte de secours akadmin, puis compte nominatif de
 #                           l'admin dans myown-admins) ; une relance reprend celui
-#                           d'akadmin
+#                           d'akadmin, et ne crée aucun compte si myown-admins a
+#                           déjà un admin actif
 #   MYOWN_SECRETS_FROM      reprise après perte du serveur (k3s seulement) : point
 #                           de montage de la clé USB de la sauvegarde des secrets
 #                           (scripts/secrets-usb.sh). Les Secrets sont recréés juste

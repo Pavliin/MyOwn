@@ -1797,3 +1797,15 @@ Deux réglages, posés à chaque démarrage par le hook de `gitops/apps/template
 Testé sur le dev avec deux comptes fictifs, l'un seul dans un groupe `demo`, l'autre dans `famille` avec deux comptes de test (API `sharees` et `PROPFIND` du carnet système, puis dans les applis Contacts et Notes sur l'émulateur). Avant : chacun voit les quatre comptes partout. Après : le compte `demo` ne voit que lui-même, dans le carnet comme dans les suggestions, même en tapant un nom complet ; les trois comptes de `famille` continuent de se voir.
 
 **Condition** : tous les membres de la famille doivent partager le groupe `famille`, sinon ils ne se voient plus pour partager. C'était déjà l'étape 4 de l'enrôlement (`manuel-admin.md`, pour le dossier Mediatheque), mais elle s'oublie facilement : vérifier `occ group:list` avant de déployer ce changement sur une installation existante.
+
+## Déploiement de v0.1.49 et v0.1.50 sur une installation existante : deux pièges (2026-12-18)
+
+**La relance de l'installeur créait un second compte admin.** Sans `MYOWN_ADMIN_EMAIL`, une relance de `scripts/install.sh` reprend l'e-mail d'`akadmin` et `myown-admin.py init` cherche l'admin par ce nom d'utilisateur ou cet e-mail. Un admin créé avant le flow d'admin, ou dont l'adresse a changé depuis, n'est pas reconnu : un nouveau compte était créé dans `myown-admins`, sans mot de passe, avec un lien de récupération valable 24 h affiché dans la sortie. Désormais, sans `--email` ni `--username`, `init` ne crée rien si `myown-admins` a déjà un membre actif (hors `akadmin`). `transfert ajout`, qui ajoute volontairement un second admin, n'est pas concerné. Reproduit puis corrigé sur le dev (admin renommé avec une autre adresse : l'ancien code crée le doublon, le nouveau affiche « admin déjà en place ») ; groupe vide, groupe peuplé et transfert testés à part.
+
+Sur une installation où le doublon a déjà été créé : le désactiver, le retirer de `myown-admins` et supprimer son jeton de récupération (Authentik, Répertoire → Utilisateurs), ou le supprimer.
+
+**`kubectl apply` refusait la configuration de Traefik** : « metadata.resourceVersion: Invalid value: 0: must be specified for an update ». L'annotation `kubectl.kubernetes.io/last-applied-configuration` du `HelmChartConfig` en place contenait un `resourceVersion` (un `apply` fait un jour depuis un export `kubectl get -o yaml`) : le calcul du patch à trois voies le retire, ce que l'API refuse. Retirer l'annotation, puis réappliquer, la recrée propre :
+
+```bash
+kubectl annotate helmchartconfig traefik -n kube-system kubectl.kubernetes.io/last-applied-configuration-
+```

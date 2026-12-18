@@ -9,7 +9,8 @@ Commandes :
   init [--email E] [--username U] [--name N]
       Crée (ou retrouve) le compte Authentik nominatif de l'admin dans
       `myown-admins` et affiche un lien de définition de son mot de passe
-      (jamais connu de ce script). Occupe ensuite, avec des comptes techniques,
+      (jamais connu de ce script). Sans --email ni --username (relance de
+      l'installeur), ne crée rien si le groupe a déjà un admin actif. Occupe ensuite, avec des comptes techniques,
       les places « premier arrivé » des services installés : admin Immich,
       premier compte Tuwunel (le bot), assistant de démarrage et SSO de Jellyfin.
       Rejouable : ce qui est déjà fait est laissé tel quel.
@@ -213,11 +214,22 @@ if group is None:
     out["error"] = "group-missing"
 else:
     user = User.objects.filter(username=d["username"]).first()
-    if user is None and not d["username_forced"]:
+    if user is None and d["first_admin_only"]:
+        # Relance de l'installeur sans --email ni --username : l'e-mail par
+        # défaut est celui d'akadmin, qui n'est pas forcément celui de l'admin
+        # en place (compte créé avant, ou adresse changée depuis). Si le
+        # groupe a déjà un admin actif, rien à créer.
+        present = list(group.users.filter(is_active=True).exclude(username="akadmin")
+                       .values_list("username", flat=True))
+        if present:
+            out["present"] = sorted(present)
+    if user is None and not d["username_forced"] and "present" not in out:
         # Installation existante : l'admin a peut-être déjà son compte, sous un
         # autre nom — jamais de doublon.
         user = User.objects.filter(email__iexact=d["email"]).exclude(username="akadmin").first()
-    if user is None:
+    if "present" in out:
+        pass
+    elif user is None:
         user = User.objects.create(username=d["username"], email=d["email"], name=d["name"])
         user.set_unusable_password()
         user.save()
@@ -231,7 +243,7 @@ else:
         # lui rendre ses droits.
         out["inactive"] = True
         out["username"] = user.username
-    if "error" not in out and not out.get("inactive"):
+    if "error" not in out and not out.get("inactive") and "present" not in out:
         group.users.add(user)
         out["username"] = user.username
         out["has_password"] = user.has_usable_password()
@@ -258,14 +270,15 @@ print("RESULT " + json.dumps(out))
 """
 
 
-def init_admin_user(email, username, name, domain, forced):
+def init_admin_user(email, username, name, domain, forced, first_admin_only=False):
     say(f"Compte Authentik de l'admin ({email}, groupe {ADMIN_GROUP})")
     try:
         wait_rollout("authentik", "deployment/authentik-server")
     except Warn as w:
         die(str(w))
     payload = {"group": ADMIN_GROUP, "username": username, "email": email, "name": name,
-               "host": f"authentik.{domain}", "username_forced": forced}
+               "host": f"authentik.{domain}", "username_forced": forced,
+               "first_admin_only": first_admin_only}
     deadline = time.time() + 600
     while True:
         out = ak_shell(AK_ADMIN_USER, payload)
@@ -285,6 +298,9 @@ def init_admin_user(email, username, name, domain, forced):
         die("aucun flow de récupération sur la marque par défaut après 10 min (blueprint account-recovery).")
     if out.get("inactive"):
         say(f"  compte {out['username']} désactivé (remise des clés faite) : laissé hors de {ADMIN_GROUP}")
+        return out
+    if out.get("present"):
+        say(f"  admin déjà en place dans {ADMIN_GROUP} ({', '.join(out['present'])}) : aucun compte créé")
         return out
     say(f"  compte {out['username']} créé" if out.get("created") else f"  compte {out['username']} déjà présent")
     if out.get("link"):
@@ -1271,7 +1287,10 @@ def cmd_init(args):
     username = args.username or re.sub(r"[^a-z0-9._-]", "", email.split("@")[0].lower())
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", username):
         die(f"nom d'utilisateur {username!r} invalide : --username.")
-    init_admin_user(email, username, args.name or username, domain, forced=bool(args.username))
+    # Sans --email ni --username (relance de l'installeur), ne créer le compte
+    # que si le groupe n'a encore aucun admin.
+    init_admin_user(email, username, args.name or username, domain, forced=bool(args.username),
+                    first_admin_only=not (args.email or args.username))
     failed = []
     for app, claim in (("immich", claim_immich), ("tuwunel", claim_tuwunel), ("jellyfin", claim_jellyfin)):
         if app in apps:
