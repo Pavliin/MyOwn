@@ -2,3 +2,6 @@
 # (Traefik, ServiceLB, CoreDNS) : par exemple monitoring pour un service dont
 # Prometheus lit les métriques.
 allowFromNamespaces: []
+# Ports TCP des pods ouverts au réseau local, pour un Service de type
+# LoadBalancer joint sans passer par Traefik (Jellyfin : la TV).
+lanPorts: []
