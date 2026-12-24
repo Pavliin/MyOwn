@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.51](https://github.com/Pavliin/MyOwn/compare/v0.1.50...v0.1.51) (2026-12-24)
+
+### Correctifs
+
+* **admin:** never create a second admin when rerunning the installer ([2fc3ad9](https://github.com/Pavliin/MyOwn/commit/2fc3ad900dfaacbdacce6e1bd8c9c5efac368bdb))
+* **jellyfin:** let LAN devices reach port 8096 again ([cc82bb1](https://github.com/Pavliin/MyOwn/commit/cc82bb1e0e4beca4655f10a89ae74a5f1179a1d7))
+
+### Documentation
+
+* record the Jellyfin LAN port regression ([c6e3150](https://github.com/Pavliin/MyOwn/commit/c6e3150902e43f9f551afcbd3f4b8b93e91f7950))
 ## [0.1.50](https://github.com/Pavliin/MyOwn/compare/v0.1.49...v0.1.50) (2026-12-17)
 
 ### Fonctionnalités
