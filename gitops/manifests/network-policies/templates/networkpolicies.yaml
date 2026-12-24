@@ -7,8 +7,11 @@ cluster. Ici, tout trafic entrant est refusé, sauf :
   sauvegarde) ;
 - depuis kube-system : Traefik (tout le trafic web, y compris celui des
   pods qui appellent <service>.<domaine>, réécrit par CoreDNS vers
-  traefik-internal), ServiceLB (ports LAN comme celui de Jellyfin) ;
-- depuis les namespaces listés dans allowFromNamespaces.
+  traefik-internal) ;
+- depuis les namespaces listés dans allowFromNamespaces ;
+- depuis le réseau local, sur les seuls ports listés dans lanPorts. Un
+  Service LoadBalancer n'est pas couvert par kube-system : kube-router voit
+  l'adresse du client (la TV), pas celle du pod ServiceLB.
 Le trafic des processus de l'hôte (kubelet : sondes ; API server :
 webhooks ; pods en hostNetwork : Tuwunel, LiveKit) n'est pas filtré par le
 contrôleur de k3s (kube-router), vérifié sur le cluster de dev.
@@ -43,3 +46,31 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: {{ . }}
         {{- end }}
+{{- if .Values.lanPorts }}
+---
+# Adresses privées, moins celles des pods et des Services de k3s : sans cette
+# exclusion, tout pod du cluster joindrait ces ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-allow-lan-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.0.0/16
+        - ipBlock:
+            cidr: 172.16.0.0/12
+        - ipBlock:
+            cidr: 10.0.0.0/8
+            except:
+              - 10.42.0.0/16
+              - 10.43.0.0/16
+      ports:
+        {{- range .Values.lanPorts }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+{{- end }}

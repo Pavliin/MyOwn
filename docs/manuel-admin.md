@@ -684,6 +684,7 @@ Pour une première mise en place (matériel, choix de l'ami, préparation à la 
 Chaque namespace d'application refuse le trafic entrant qui ne vient ni de lui-même ni de `kube-system` (Traefik), sauf Mailu, qui a ses propres règles (`gitops/manifests/network-policies`, `notes-techniques.md`).
 
 - **Un service n'arrive plus à en joindre un autre** : passer par son nom public `<service>.<domaine>` (CoreDNS le renvoie vers Traefik, autorisé partout), ou autoriser le namespace appelant : `(dict "root" . "allowFrom" (list "<namespace>"))` dans l'`include "myown.networkPolicySource"` de l'Application appelée.
+- **Un appareil du réseau local n'atteint plus un port ouvert directement sur le serveur** (Service `LoadBalancer`, comme le 8096 de Jellyfin pour la TV) : déclarer ce port dans le même `include`, `(dict "root" . "lanPorts" (list 8096))`. Tester depuis un autre appareil : depuis le serveur, le port répond toujours.
 - **Voir les règles d'un namespace** : `kubectl get networkpolicy -n <namespace>`.
 - **Un pod qui vient de démarrer peut être refusé quelques secondes** : les CronJobs (`OnFailure`) et les applications réessaient d'eux-mêmes, un échec isolé au démarrage n'est pas une panne.
 

@@ -32,7 +32,8 @@ namespace de destination (chart gitops/manifests/network-policies) — refus
 de tout trafic entrant sauf depuis le namespace lui-même et kube-system
 (Traefik). Usage : {{ include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
 ou, avec des namespaces autorisés en plus :
-(dict "root" . "allowFrom" (list "monitoring")).
+(dict "root" . "allowFrom" (list "monitoring")) ; ou des ports ouverts au
+réseau local (Service LoadBalancer) : (dict "root" . "lanPorts" (list 8096)).
 */}}
 {{- define "myown.networkPolicySource" -}}
 - repoURL: {{ .root.Values.repoURL }}
@@ -41,4 +42,5 @@ ou, avec des namespaces autorisés en plus :
   helm:
     valuesObject:
       allowFromNamespaces: {{ toJson (default (list) .allowFrom) }}
+      lanPorts: {{ toJson (default (list) .lanPorts) }}
 {{- end -}}

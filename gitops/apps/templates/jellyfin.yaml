@@ -91,7 +91,7 @@ spec:
       helm:
         valuesObject:
           domain: {{ include "myown.domain" . }}
-    {{- include "myown.networkPolicySource" (dict "root" .) | nindent 4 }}
+    {{- include "myown.networkPolicySource" (dict "root" . "lanPorts" (list 8096)) | nindent 4 }}
   destination:
     server: https://kubernetes.default.svc
     namespace: jellyfin

@@ -1742,12 +1742,13 @@ Trois constats de l'audit de sécurité du 2026-12-14 corrigés ensemble, parce 
 
 ## Audit de sécurité : cloisonnement réseau et durcissement des pods (2026-12-14)
 
-**NetworkPolicies par namespace** (`gitops/manifests/network-policies`, source ajoutée par `myown.networkPolicySource` à douze Applications). Avant, seul Mailu en avait (Dovecot, admin) : un pod compromis, par exemple une application exposée à internet comme Jellyfin ou Immich, joignait toutes les bases de données et tous les services internes. Désormais tout trafic entrant est refusé, sauf depuis le namespace lui-même (application ↔ base de données, cache, sauvegardes) et depuis `kube-system` (Traefik, donc tout le trafic web, y compris les appels entre services par `<service>.<domaine>` que CoreDNS réécrit vers `traefik-internal` ; ServiceLB pour le port LAN de Jellyfin). La sortie reste ouverte (fédération Matrix, métadonnées, SMTP). Les politiques sont nommées d'après l'Application, car `monitoring` et `uptime-kuma` partagent un namespace.
+**NetworkPolicies par namespace** (`gitops/manifests/network-policies`, source ajoutée par `myown.networkPolicySource` à douze Applications). Avant, seul Mailu en avait (Dovecot, admin) : un pod compromis, par exemple une application exposée à internet comme Jellyfin ou Immich, joignait toutes les bases de données et tous les services internes. Désormais tout trafic entrant est refusé, sauf depuis le namespace lui-même (application ↔ base de données, cache, sauvegardes) et depuis `kube-system` (Traefik, donc tout le trafic web, y compris les appels entre services par `<service>.<domaine>` que CoreDNS réécrit vers `traefik-internal`). La sortie reste ouverte (fédération Matrix, métadonnées, SMTP). Les politiques sont nommées d'après l'Application, car `monitoring` et `uptime-kuma` partagent un namespace.
 
 **Exclus volontairement** : Mailu (ses propres politiques ciblées ; son trafic SMTP/IMAP arrive aussi de l'hôte et du tunnel du relais, et il n'est pas déployé sur le dev, donc rien n'aurait pu être testé), `dyndns` (un seul pod en `hostNetwork`, que les politiques ne sélectionnent pas), `argocd` (le chart pose déjà les siennes), `kube-system`.
 
 **Constaté sur le dev (k3s, contrôleur kube-router)** :
 
+- un port LAN exposé par un Service `LoadBalancer` n'est **pas** couvert par `kube-system` (corrigé le 2026-12-24, section « Jellyfin : TV refusée par le cloisonnement réseau ») ;
 - le trafic venant de l'hôte n'est pas filtré : sondes du kubelet, webhook d'admission de prometheus-operator appelé par l'API server, pods en `hostNetwork` (Tuwunel, LiveKit) ;
 - **un pod qui vient de démarrer est refusé quelques secondes** (« connection refused ») le temps que kube-router ajoute son adresse aux règles. Une sauvegarde lancée en `restartPolicy: Never` a échoué ainsi (`pg_dump` d'Immich) ; avec le `OnFailure` des CronJobs, le conteneur repart une fois et la sauvegarde réussit. Les applications réessaient leurs connexions d'elles-mêmes.
 
@@ -1809,3 +1810,13 @@ Sur une installation où le doublon a déjà été créé : le désactiver, le r
 ```bash
 kubectl annotate helmchartconfig traefik -n kube-system kubectl.kubernetes.io/last-applied-configuration-
 ```
+
+## Jellyfin : TV refusée par le cloisonnement réseau (2026-12-24)
+
+Régression de la v0.1.49, signalée par l'utilisateur : l'appli Jellyfin de la TV ne joignait plus le serveur. Elle se connecte directement au port 8096 du serveur (Service `LoadBalancer`, voir « Jellyfin — TV Android incapable de se connecter »), sans passer par Traefik.
+
+**Cause** : les NetworkPolicies supposaient que ce trafic arrivait de `kube-system`, par ServiceLB. En réalité, kube-router voit l'adresse du client du réseau local, qu'aucune règle n'autorisait. Vérifié en production : `connection refused` depuis le LAN, et 5 essais ajoutent exactement 5 paquets au compteur `REJECT` de la chaîne `KUBE-POD-FW-…` du pod. Depuis le serveur lui-même, le port répondait (le trafic de l'hôte n'est pas filtré), et l'accès web par Traefik aussi : ni les sondes ni un test local ne voyaient la panne.
+
+**Correctif** : valeur `lanPorts` du chart `network-policies`, `[8096]` pour Jellyfin. Elle ouvre ces seuls ports aux adresses privées, moins les plages des pods et des Services de k3s (`10.42.0.0/16`, `10.43.0.0/16`), sinon tout pod du cluster les joindrait. Testé sur le dev : 200 depuis l'extérieur du nœud, et un pod du namespace `immich` toujours refusé. Mailu (993, 465) n'est pas concerné, il est exclu de ce cloisonnement.
+
+**Leçon** : le refus avait été vu sur le dev pendant les tests du 2026-12-14, et attribué à tort à Docker. Un port exposé par un Service `LoadBalancer` se teste depuis une autre machine que le nœud.
