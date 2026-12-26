@@ -482,6 +482,7 @@ Une sauvegarde, la mise à jour DynDNS ou la synchronisation des certificats qui
 
 - Le message donne la tâche, la cause, le code de sortie et la commande pour lire les journaux ; **jamais une ligne de journal** (un salon est lu par plusieurs personnes).
 - Seuls les échecs des dernières 24 heures sont annoncés, 5 messages au plus par passage (le reste est résumé), pour qu'une première mise en service ne noie pas le salon. Si Tuwunel est arrêté, l'annonce part à son retour.
+- **Une sauvegarde qui ne démarre pas** ne laisse aucun Job en échec. Le même service vérifie donc que chaque sauvegarde (CronJobs `…-restic-backup` et `…-noeud-ami`) a réussi depuis moins de 26 heures, sinon il l'annonce une fois, puis une fois par semaine tant que ça dure. Le message dit si elle est suspendue, bloquée en cours d'exécution, ou si elle ne démarre pas. Après un échec déjà annoncé, il ne répète pas. Délai réglable : `backupMaxAgeHours`.
 - Ce n'est **pas** une supervision de services : un pod qui redémarre en boucle ou un service lent ne passent pas par là, seulement les Jobs. Pour ça, Uptime Kuma (`#etat-du-systeme`).
 - Pour l'envoyer dans le salon de la famille plutôt que dans `#admins`, mettre `room: "#etat-du-systeme"` dans les valeurs du chart `job-alerts`.
 
@@ -504,6 +505,16 @@ kubectl create job -n job-alerts --from=cronjob/job-alerts alerte-test
 kubectl logs -n job-alerts job/alerte-test        # « announced: … », puis le message dans #admins
 kubectl delete namespace test-alerte
 ```
+
+Essayer l'alerte de sauvegarde en retard, **sur un cluster de dev** : suspendre une sauvegarde, puis attendre 26 heures après sa dernière réussite.
+
+```bash
+kubectl patch cronjob vaultwarden-restic-backup -n vaultwarden -p '{"spec":{"suspend":true}}'
+# « Sauvegarde en retard : vaultwarden/vaultwarden-restic-backup (…, elle est suspendue) » dans #admins
+kubectl patch cronjob vaultwarden-restic-backup -n vaultwarden -p '{"spec":{"suspend":false}}'
+```
+
+ArgoCD ne remet pas forcément `suspend` à sa valeur d'origine (le champ n'est pas dans le manifeste) : penser à la dernière commande.
 
 Si rien n'arrive : `kubectl logs -n job-alerts job/<le Job en échec>`. Les causes habituelles : Secret `tuwunel/tuwunel-bot` absent (un cluster de dev ancien), Tuwunel arrêté, ou le bot absent du salon. Un échec d'envoi n'est pas marqué comme annoncé : la passe suivante réessaie, et l'échec de `job-alerts` lui-même est annoncé au retour de Matrix.
 

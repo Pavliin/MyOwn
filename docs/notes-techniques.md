@@ -1820,3 +1820,20 @@ Régression de la v0.1.49, signalée par l'utilisateur : l'appli Jellyfin de la 
 **Correctif** : valeur `lanPorts` du chart `network-policies`, `[8096]` pour Jellyfin. Elle ouvre ces seuls ports aux adresses privées, moins les plages des pods et des Services de k3s (`10.42.0.0/16`, `10.43.0.0/16`), sinon tout pod du cluster les joindrait. Testé sur le dev : 200 depuis l'extérieur du nœud, et un pod du namespace `immich` toujours refusé. Mailu (993, 465) n'est pas concerné, il est exclu de ce cloisonnement.
 
 **Leçon** : le refus avait été vu sur le dev pendant les tests du 2026-12-14, et attribué à tort à Docker. Un port exposé par un Service `LoadBalancer` se teste depuis une autre machine que le nœud.
+
+## Alerte quand une sauvegarde ne démarre pas (2026-12-26)
+
+**Pourquoi.** `job-alerts` n'annonçait que les Jobs en échec. Une sauvegarde suspendue, jamais planifiée ou bloquée en cours d'exécution ne produit pas d'échec, donc pas de message.
+
+**Ce qui est construit** : le même script lit aussi les CronJobs et annonce dans le même salon toute sauvegarde sans réussite depuis 26 h (elles sont quotidiennes ; `backupMaxAgeHours`). Une sauvegarde qui n'a jamais réussi compte depuis sa création. Droit ajouté : lecture des CronJobs.
+
+**Choix.**
+
+- **Reconnues par leur nom** (`-restic-backup`, `-noeud-ami`), pas par un label à ne pas oublier. Un test parcourt le dépôt et échoue si un CronJob Restic porte un autre nom.
+- **Un lancement à la main compte** : `kubectl create job --from=cronjob/…` ne met pas à jour `lastSuccessfulTime` du CronJob, la réussite est donc lue aussi dans les Jobs.
+- **Pas de doublon** : un échec de moins de 26 h est déjà annoncé comme échec. Un retard est annoncé une fois, puis rappelé chaque semaine tant qu'il dure.
+- **Les retards passent avant les échecs** dans la limite de 5 messages, pour ne pas être résumés dans « … et N autre(s) ».
+
+**Validé** : les tests, et un k3s v1.36.3 jetable sans nœud, avec le CronJob réel de Vaultwarden suspendu et les droits réels du compte `job-alerts` : retard détecté (seuil abaissé à 15 s), message reçu par un faux serveur Matrix, deuxième passe silencieuse. **Pas validé** : le rendu par Helm lui-même, et le cluster de dev avec le vrai salon et le vrai délai.
+
+**Limite.** Si `job-alerts` lui-même ne tourne plus, ou si Tuwunel est arrêté, rien ne le dit : c'est le chantier « canal d'alerte sans Tuwunel ».
