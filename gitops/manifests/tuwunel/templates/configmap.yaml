@@ -66,6 +66,11 @@ data:
     # Authentik username — confirmed by another operator's real-world
     # Authentik+Tuwunel setup (upstream issue #249).
     userid_claims = ["preferred_username"]
+    # Fail the login instead of silently creating an account named after a
+    # hash when the username is not a valid Matrix localpart (space, accent).
+    # The wrong ID would then stick: Tuwunel remembers the SSO identity ->
+    # Matrix ID link, fixing the username afterwards does not change it.
+    unique_id_fallbacks = false
 
     # Without [global.well_known].client, Tuwunel doesn't serve
     # .well-known/matrix/client at all (404, confirmed live) — also what
