@@ -8,6 +8,7 @@ import argparse
 import base64
 import importlib.util
 import json
+import re
 import threading
 import time
 import unittest
@@ -43,13 +44,25 @@ def pod(job_name, code, ns="kube-system"):
             "status": {"containerStatuses": [{"state": {"terminated": {"exitCode": code}}}]}}
 
 
+def backup(name="nextcloud-restic-backup", ns="nextcloud", created=90 * 86400, success=None, suspend=False, active=False):
+    status = {"active": [{"name": name + "-1"}]} if active else {}
+    if success is not None:
+        status["lastSuccessfulTime"] = iso(success)
+    return {"metadata": {"name": name, "namespace": ns, "uid": f"uid-{name}", "creationTimestamp": iso(created)},
+            "spec": {"suspend": suspend}, "status": status}
+
+
 class FakeCluster:
-    def __init__(self, jobs, pods=(), announced=()):
+    def __init__(self, jobs, pods=(), announced=(), cronjobs=()):
         self.jobs, self.pods, self.state = list(jobs), list(pods), set(announced)
+        self.crons = list(cronjobs)
         self.saved = None
 
     def jobs_and_pods(self):
         return {"items": self.jobs}, {"items": self.pods}
+
+    def cronjobs(self):
+        return {"items": self.crons}
 
     def announced(self, namespace, name):
         return set(self.state)
@@ -102,7 +115,8 @@ class FakeMatrix(BaseHTTPRequestHandler):
 
 def args(**kw):
     base = dict(domain="example.test", room="#admins", tuwunel_url="", state_namespace="job-alerts",
-                state_name="job-alerts-state", max_age_hours=24, max_messages=5, dry_run=False)
+                state_name="job-alerts-state", max_age_hours=24, max_messages=5,
+                backup_names=ja.BACKUP_NAMES, backup_max_age_hours=26, dry_run=False)
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -127,6 +141,63 @@ class Detecting(unittest.TestCase):
         failed = self.failed([job("new", failed=600), job("old", failed=3 * 86400), job("said", failed=600)])
         fresh = ja.to_announce(failed, {"uid-said"}, NOW)
         self.assertEqual([j.name for j in fresh], ["new"])
+
+
+class OverdueBackups(unittest.TestCase):
+    H = 3600
+
+    def overdue(self, cronjobs, jobs=(), now=NOW):
+        jobs = {"items": list(jobs)}
+        failed = ja.failed_jobs(jobs, {"items": []})
+        return ja.overdue_backups({"items": list(cronjobs)}, jobs, failed, now)
+
+    def test_only_a_backup_without_a_success_for_26_hours_is_overdue(self):
+        got = self.overdue([backup("a-restic-backup", success=27 * self.H), backup("b-restic-backup", success=25 * self.H)])
+        self.assertEqual([b.name for b in got], ["a-restic-backup"])
+
+    def test_one_that_never_ran_counts_from_its_creation(self):
+        got = self.overdue([backup("a-restic-backup", created=30 * self.H), backup("b-restic-backup", created=self.H)])
+        self.assertEqual([b.name for b in got], ["a-restic-backup"])
+        self.assertIn("jamais réussie", ja.overdue_message(got[0]))
+
+    def test_other_cronjobs_are_not_backups(self):
+        self.assertEqual(self.overdue([backup("mailu-cert-sync", success=90 * self.H)]), [])
+
+    def test_a_backup_run_by_hand_counts(self):
+        by_hand = job("manual", ns="nextcloud", cronjob="nextcloud-restic-backup", done=True)
+        by_hand["status"]["completionTime"] = iso(self.H)
+        self.assertEqual(self.overdue([backup(success=50 * self.H)], [by_hand]), [])
+        # the same Job name elsewhere is another backup
+        by_hand["metadata"]["namespace"] = "other"
+        self.assertEqual(len(self.overdue([backup(success=50 * self.H)], [by_hand])), 1)
+
+    def test_a_recent_failure_is_already_announced_as_such_an_old_one_is_not(self):
+        def failure(ago):
+            return job("f", ns="nextcloud", cronjob="nextcloud-restic-backup", failed=ago)
+        self.assertEqual(self.overdue([backup(success=50 * self.H)], [failure(self.H)]), [])
+        self.assertEqual(len(self.overdue([backup(success=50 * self.H)], [failure(27 * self.H)])), 1)
+
+    def test_the_message_says_why(self):
+        for kw, why in (({"suspend": True}, "suspendue"), ({"active": True}, "ne se termine pas"), ({}, "ne démarre pas")):
+            text = ja.overdue_message(self.overdue([backup(success=50 * self.H, **kw)])[0])
+            self.assertIn(why, text)
+            self.assertIn("nextcloud/nextcloud-restic-backup (aucune réussite depuis 50 h", text)
+            self.assertTrue(text.startswith("[MyOwn Alerte]"))
+
+    def test_the_same_silence_keeps_its_identity_for_a_week(self):
+        def uid(later, success=50 * self.H):
+            return self.overdue([backup(success=success)], now=NOW + later)[0].uid
+        self.assertEqual(uid(0), uid(86400))
+        self.assertNotEqual(uid(0), uid(8 * 86400))
+        self.assertNotEqual(uid(0), uid(0, success=40 * self.H))
+
+    def test_every_backup_of_the_repository_is_recognised(self):
+        root = SCRIPT.parents[4]
+        names = [n for f in (root / "gitops/manifests").rglob("cronjob.yaml") if "restic" in f.read_text()
+                 for n in re.findall(r"kind: CronJob\nmetadata:\n  name: (.+)", f.read_text())]
+        self.assertGreaterEqual(len(names), 9)
+        for name in names:
+            self.assertRegex(name.strip(), ja.BACKUP_NAMES)
 
 
 class Wording(unittest.TestCase):
@@ -219,6 +290,26 @@ class Running(unittest.TestCase):
         cluster = FakeCluster([job("a", failed=600), job("b", uid="ub", failed=700)], announced={"gone", "ub"})
         self.go(cluster)
         self.assertEqual(cluster.saved, {"uid-a", "ub"})
+
+    def test_a_suspended_backup_is_announced_once(self):
+        cluster = FakeCluster([], cronjobs=[backup(success=50 * 3600, suspend=True)])
+        self.go(cluster)
+        self.assertEqual(len(self.sends()), 1)
+        self.assertIn("suspendue", self.sends()[0][2]["body"])
+        cluster.state = cluster.saved
+        self.go(cluster)
+        self.assertEqual(len(self.sends()), 1)
+
+    def test_announcing_a_failure_does_not_forget_an_overdue_backup(self):
+        late = backup(success=50 * 3600)
+        self.go(first := FakeCluster([], cronjobs=[late]))
+        self.go(second := FakeCluster([job("a", failed=600)], announced=first.saved, cronjobs=[late]))
+        self.assertEqual(second.saved, first.saved | {"uid-a"})
+
+    def test_a_flood_of_failures_does_not_hide_an_overdue_backup(self):
+        jobs = [job(f"j{i}", uid=f"u{i}", failed=600 + i) for i in range(9)]
+        self.go(FakeCluster(jobs, cronjobs=[backup(success=50 * 3600)]), max_messages=3)
+        self.assertIn("Sauvegarde en retard", self.sends()[0][2]["body"])
 
     def test_a_dry_run_sends_and_saves_nothing(self):
         cluster = FakeCluster([job("a", failed=600)])
