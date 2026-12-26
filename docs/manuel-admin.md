@@ -82,7 +82,7 @@ des services — l'administration d'Uptime Kuma n'y est pas accessible.
    | Service | Point d'attention |
    |---|---|
    | Mailu | Refuse la connexion tant que l'email Authentik n'est pas en `@<domaine>` (erreur avec `domain=...`). |
-   | Tuwunel | ID Matrix illisible (`@ai2f-…`) si le username Authentik contient une espace ou un accent — voir la section Tuwunel. |
+   | Tuwunel | Connexion refusée (« User ID is not available ») si le username Authentik contient une espace ou un accent — voir la section Tuwunel. |
    | Tous | Le compte SSO créé n'a **pas** les droits admin — normal pour un utilisateur. Un admin se nomme par le groupe `myown-admins` (section suivante). |
 
    Les places d'admin « premier arrivé » d'Immich et de Tuwunel sont prises
@@ -343,17 +343,30 @@ s'était arrêtée.
   salon d'administration (`#admins`), où des commandes serveur s'envoient
   comme des messages (voir la documentation Tuwunel). `myown-admin sync`
   y fait entrer les membres de `myown-admins` et en fait sortir les autres.
-- **Identifiant Matrix illisible après la première connexion SSO**
-  (`@ai2f-xt4jrh-vxtx:<domaine>` au lieu de `@prenomnom:<domaine>`) :
-  le username Authentik contenait un espace (ou un caractère non permis dans
-  un ID Matrix — accent, ponctuation…). Tuwunel rejette silencieusement ce
-  claim et retombe sur un identifiant généré à partir d'un hash, sans erreur
-  visible pour l'utilisateur. Correction : éditer le username Authentik en
-  un seul mot, puis faire refaire la connexion SSO — ça crée un **nouveau**
-  compte Matrix propre (pas de renommage possible du côté Matrix), l'ancien
-  restant orphelin à supprimer à la main si besoin. À vérifier avant la
-  première connexion de chaque nouvel utilisateur, pas après (voir
-  `notes-techniques.md` pour le détail du mécanisme côté code).
+- **Première connexion refusée avec « User ID is not available »** : le
+  username Authentik contient une espace, un accent ou un autre caractère
+  non permis dans un ID Matrix. Le corriger en un seul mot, puis refaire la
+  connexion.
+- **Identifiant Matrix illisible** (`@ai2f-xt4jrh-vxtx:<domaine>` au lieu de
+  `@prenomnom:<domaine>`) : même cause, sur un compte créé avant le réglage
+  `unique_id_fallbacks = false`. Tuwunel mémorise le lien entre le compte
+  Authentik et cet identifiant : corriger le username ne suffit pas, il faut
+  aussi supprimer le lien.
+  1. Dans Authentik, vérifier que le username est un seul mot, et qu'aucun
+     compte Matrix d'une autre personne ne porte déjà ce nom : Tuwunel y
+     connecterait l'utilisateur directement.
+  2. Déconnecter l'utilisateur de toutes ses applications Element.
+  3. Dans le salon `#admins`, avec l'identifiant illisible complet :
+
+     ```text
+     !admin query oauth delete @<id-illisible>:<domaine> --force
+     ```
+
+  4. Refaire la connexion SSO : elle crée un **nouveau** compte Matrix au bon
+     nom. Salons et messages ne suivent pas, il faut réinviter la personne.
+     L'ancien compte reste orphelin, à désactiver une fois le nouveau vérifié.
+
+  Détail du mécanisme : `notes-techniques.md`.
 - **Salon `#etat-du-systeme` rejoint automatiquement** (`auto_join_rooms`
   dans `tuwunel.toml`, depuis 2026-09-16) : rien à faire à l'enrôlement, la
   première connexion SSO y ajoute le compte tout seul. Ne s'applique
