@@ -4,7 +4,7 @@ metadata:
   name: job-alerts
   namespace: job-alerts
 ---
-# Read-only, cluster-wide: it has to see the Jobs of every namespace, and the Pods
+# Read-only, cluster-wide: it has to see the Jobs and CronJobs of every namespace, and the Pods
 # that carry a `job-name` label (for the exit code). It changes nothing outside its
 # own namespace.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -13,7 +13,7 @@ metadata:
   name: job-alerts
 rules:
   - apiGroups: ["batch"]
-    resources: ["jobs"]
+    resources: ["jobs", "cronjobs"]
     verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["pods"]

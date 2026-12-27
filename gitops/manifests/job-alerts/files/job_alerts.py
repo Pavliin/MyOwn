@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Tell the administrators, in Matrix, when a Job of the cluster has failed.
+"""Tell the administrators, in Matrix, when a Job has failed or a backup is overdue.
 
 Nothing else in the cluster says so: a CronJob that fails (a backup, the DynDNS
 update, the certificate sync) leaves a failed Job behind and nobody looks. This
 runs every few minutes, finds the Jobs that failed, and posts one message per
 Job in the administrators' room (#admins by default), once.
 
-  - read-only on the cluster (Jobs and Pods); the only thing it writes is its own
-    ConfigMap, the list of Jobs already announced;
+  - a backup that never starts leaves no failed Job, so the backup CronJobs (by
+    name, --backup-names) are also checked the other way round: no success for
+    BACKUP_MAX_AGE_HOURS is announced once, then again every REMIND_DAYS while it
+    lasts. A backup whose Job just failed is not announced twice;
+  - read-only on the cluster (Jobs, CronJobs and Pods); the only thing it writes is its own
+    ConfigMap, the list of what was already announced;
   - the message carries the Job's name, its CronJob, why it failed and the exit
     code, never a line of its logs (they can hold anything, and a room is read by
     several people): the administrator reads them with kubectl;
@@ -23,6 +27,7 @@ Python standard library only; kubectl for the cluster.
 import argparse
 import base64
 import json
+import re
 import subprocess
 import sys
 import time
@@ -35,6 +40,9 @@ from datetime import datetime, timezone
 HOUR = 3600
 MAX_AGE_HOURS = 24
 MAX_MESSAGES = 5
+BACKUP_NAMES = r"(-restic-backup|-noeud-ami)$"
+BACKUP_MAX_AGE_HOURS = 26  # daily backups: one day, plus two hours for a slow one
+REMIND_DAYS = 7
 REASONS = {
     "BackoffLimitExceeded": "trop d'essais ratés",
     "DeadlineExceeded": "délai dépassé",
@@ -54,6 +62,17 @@ class FailedJob:
     reason: str
     failed_at: float
     exit_code: int
+
+
+@dataclass
+class OverdueBackup:
+    namespace: str
+    name: str
+    uid: str  # of this silence, not of the CronJob: a success starts a new one
+    hours: int
+    succeeded: bool  # has it ever, as far as the cluster remembers
+    suspended: bool
+    running: bool
 
 
 def timestamp(text):
@@ -79,13 +98,47 @@ def failed_jobs(jobs, pods):
                           if c.get("type") == "Failed" and c.get("status") == "True"), None)
         if condition is None:
             continue
-        owner = next((o["name"] for o in meta.get("ownerReferences") or [] if o.get("kind") == "CronJob"), "")
         found.append(FailedJob(
-            namespace=meta["namespace"], name=meta["name"], uid=meta["uid"], cronjob=owner,
+            namespace=meta["namespace"], name=meta["name"], uid=meta["uid"], cronjob=cronjob_of(job)[1],
             reason=condition.get("reason", ""),
             failed_at=timestamp(condition["lastTransitionTime"]) if condition.get("lastTransitionTime") else 0.0,
             exit_code=codes.get((meta["namespace"], meta["name"]), 0)))
     return found
+
+
+def cronjob_of(job):
+    owner = next((o["name"] for o in job["metadata"].get("ownerReferences") or [] if o.get("kind") == "CronJob"), "")
+    return job["metadata"]["namespace"], owner
+
+
+def overdue_backups(cronjobs, jobs, failed, now, names=BACKUP_NAMES, max_age_hours=BACKUP_MAX_AGE_HOURS):
+    """The backup CronJobs without a success for max_age_hours, whatever the reason."""
+    # A Job started by hand (kubectl create job --from) does not update the
+    # CronJob's status: its success is read from the Job itself.
+    by_hand = {}
+    for job in jobs.get("items", []):
+        done = (job.get("status") or {}).get("completionTime")  # only set on success
+        if done:
+            by_hand[cronjob_of(job)] = max(by_hand.get(cronjob_of(job), 0.0), timestamp(done))
+    just_failed = {(j.namespace, j.cronjob) for j in failed if now - j.failed_at <= max_age_hours * HOUR}
+    found = []
+    for cronjob in cronjobs.get("items", []):
+        meta, status = cronjob["metadata"], cronjob.get("status") or {}
+        key = (meta["namespace"], meta["name"])
+        if not re.search(names, meta["name"]) or key in just_failed:
+            continue
+        last = status.get("lastSuccessfulTime")
+        success = max(timestamp(last) if last else 0.0, by_hand.get(key, 0.0))
+        since = success or timestamp(meta["creationTimestamp"])
+        late = now - since - max_age_hours * HOUR
+        if late <= 0:
+            continue
+        reminder = int(late // (REMIND_DAYS * 24 * HOUR))
+        found.append(OverdueBackup(
+            namespace=meta["namespace"], name=meta["name"], uid=f"backup-{meta['uid']}-{int(since)}-{reminder}",
+            hours=int((now - since) // HOUR), succeeded=bool(success),
+            suspended=bool((cronjob.get("spec") or {}).get("suspend")), running=bool(status.get("active"))))
+    return sorted(found, key=lambda b: -b.hours)
 
 
 def to_announce(failed, announced, now, max_age_hours=MAX_AGE_HOURS):
@@ -99,6 +152,16 @@ def message(job):
     code = f", code de sortie {job.exit_code}" if job.exit_code else ""
     return (f"[MyOwn Alerte] Tâche en échec : {what} ({why}{code}). "
             f"Détail : kubectl logs -n {job.namespace} job/{job.name}")
+
+
+def overdue_message(backup):
+    since = (f"aucune réussite depuis {backup.hours} h" if backup.succeeded
+             else f"jamais réussie depuis sa création, il y a {backup.hours} h")
+    why = ("elle est suspendue" if backup.suspended
+           else "une exécution est en cours et ne se termine pas" if backup.running
+           else "elle ne démarre pas")
+    return (f"[MyOwn Alerte] Sauvegarde en retard : {backup.namespace}/{backup.name} ({since}, {why}). "
+            f"Détail : kubectl describe cronjob -n {backup.namespace} {backup.name}")
 
 
 # --------------------------------------------------------------------------
@@ -116,6 +179,9 @@ class Cluster:
     def jobs_and_pods(self):
         return (json.loads(self.run(["get", "jobs", "-A", "-o", "json"])),
                 json.loads(self.run(["get", "pods", "-A", "-l", "job-name", "-o", "json"])))
+
+    def cronjobs(self):
+        return json.loads(self.run(["get", "cronjobs", "-A", "-o", "json"]))
 
     def bot(self):
         data = json.loads(self.run(["get", "secret", "tuwunel-bot", "-n", "tuwunel", "-o", "json"]))["data"]
@@ -179,15 +245,17 @@ def run(args, cluster, now=None, matrix_factory=Matrix, out=print):
     jobs, pods = cluster.jobs_and_pods()
     failed = failed_jobs(jobs, pods)
     announced = cluster.announced(args.state_namespace, args.state_name)
-    fresh = to_announce(failed, announced, now, args.max_age_hours)
+    overdue = overdue_backups(cluster.cronjobs(), jobs, failed, now, args.backup_names, args.backup_max_age_hours)
+    # overdue backups first: a flood of failed Jobs must not hide them
+    fresh = [(b, overdue_message(b)) for b in overdue if b.uid not in announced]
+    fresh += [(j, message(j)) for j in to_announce(failed, announced, now, args.max_age_hours)]
     if not fresh:
-        out(f"{len(failed)} failed Job(s), none new")
+        out(f"{len(failed)} failed Job(s), {len(overdue)} overdue backup(s), none new")
         return 0
 
-    texts = [(j, message(j)) for j in fresh[:args.max_messages]]
-    if len(fresh) > args.max_messages:
-        rest = len(fresh) - args.max_messages
-        texts.append((None, f"[MyOwn Alerte] … et {rest} autre(s) tâche(s) en échec : kubectl get jobs -A"))
+    texts, rest = fresh[:args.max_messages], fresh[args.max_messages:]
+    if rest:
+        texts.append((None, f"[MyOwn Alerte] … et {len(rest)} autre(s) alerte(s) : kubectl get jobs,cronjobs -A"))
     if args.dry_run:
         for _, text in texts:
             out(f"(dry run) {text}")
@@ -198,14 +266,14 @@ def run(args, cluster, now=None, matrix_factory=Matrix, out=print):
     sent = set()
     try:
         matrix.open()
-        for job, text in texts:
-            matrix.send(text, f"jobalert-{(job.uid if job else 'rest-' + fresh[args.max_messages].uid)}")
+        for item, text in texts:
+            matrix.send(text, f"jobalert-{(item.uid if item else 'rest-' + rest[0][0].uid)}")
             out(f"announced: {text}")
-            sent.update(j.uid for j in ([job] if job else fresh[args.max_messages:]))
+            sent.update([item.uid] if item else [i.uid for i, _ in rest])
     finally:
         # what was said stays said even if a later message failed: no duplicate on retry
         if sent:
-            still_there = {j.uid for j in failed}
+            still_there = {i.uid for i in [*failed, *overdue]}
             cluster.save_announced(args.state_namespace, args.state_name, (announced | sent) & still_there)
         matrix.close()
     return 0
@@ -219,6 +287,8 @@ def main(argv=None):
     parser.add_argument("--state-namespace", default="job-alerts")
     parser.add_argument("--state-name", default="job-alerts-state")
     parser.add_argument("--max-age-hours", type=int, default=MAX_AGE_HOURS)
+    parser.add_argument("--backup-names", default=BACKUP_NAMES, help="regular expression naming the backup CronJobs")
+    parser.add_argument("--backup-max-age-hours", type=float, default=BACKUP_MAX_AGE_HOURS)
     parser.add_argument("--max-messages", type=int, default=MAX_MESSAGES)
     parser.add_argument("--kubectl", default="kubectl")
     parser.add_argument("--dry-run", action="store_true", help="say what would be announced, send and save nothing")

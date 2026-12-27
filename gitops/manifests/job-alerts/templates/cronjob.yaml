@@ -1,6 +1,7 @@
 # Nothing else says that a Job failed: a backup, the DynDNS update or the
-# certificate sync that fails just leaves a failed Job behind. This looks every few
-# minutes and posts once per failure in the administrators' Matrix room. What it
+# certificate sync that fails just leaves a failed Job behind, and a backup that
+# never starts leaves nothing at all. This looks every few minutes and posts once
+# per failure or overdue backup in the administrators' Matrix room. What it
 # does and refuses to do is in files/job_alerts.py (tests: scripts/test_job_alerts.py).
 apiVersion: v1
 kind: ConfigMap
@@ -44,6 +45,7 @@ spec:
                 - --room={{ .Values.room }}
                 - --tuwunel-url={{ .Values.tuwunelUrl }}
                 - --max-age-hours={{ .Values.maxAgeHours }}
+                - --backup-max-age-hours={{ .Values.backupMaxAgeHours }}
               env:
                 - name: HOME
                   value: /tmp
