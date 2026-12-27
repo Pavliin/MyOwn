@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.52](https://github.com/Pavliin/MyOwn/compare/v0.1.51...v0.1.52) (2026-12-27)
+
+### Correctifs
+
+* **tuwunel:** refuse invalid SSO usernames instead of generating an ID ([3805f6c](https://github.com/Pavliin/MyOwn/commit/3805f6c821ed60d244257438ef1d07e97b91117b))
+
+### Documentation
+
+* **tuwunel:** record the validated ID fix and how to list other cases ([079cb06](https://github.com/Pavliin/MyOwn/commit/079cb0602757fc24d5547ab6bbe89f63e2629f6a))
 ## [0.1.51](https://github.com/Pavliin/MyOwn/compare/v0.1.50...v0.1.51) (2026-12-24)
 
 ### Correctifs
