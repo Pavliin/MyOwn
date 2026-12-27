@@ -366,6 +366,17 @@ s'était arrêtée.
      nom. Salons et messages ne suivent pas, il faut réinviter la personne.
      L'ancien compte reste orphelin, à désactiver une fois le nouveau vérifié.
 
+  Pour repérer d'autres comptes dans ce cas, envoyer dans `#admins` :
+
+  ```text
+  !admin users list-users
+  !admin query oauth list-users
+  ```
+
+  La première liste donne les comptes actifs, la seconde ceux liés à
+  Authentik. Chaque nom de la seconde doit correspondre au username d'un
+  compte Authentik.
+
   Détail du mécanisme : `notes-techniques.md`.
 - **Salon `#etat-du-systeme` rejoint automatiquement** (`auto_join_rooms`
   dans `tuwunel.toml`, depuis 2026-09-16) : rien à faire à l'enrôlement, la
