@@ -326,6 +326,45 @@ s'était arrêtée.
   `www-data` — penser à `chown -R www-data:www-data` après toute action qui
   touche des fichiers sur le volume.
 
+### Compte de démonstration
+
+Pour essayer une appli, faire des captures d'écran ou passer l'examen d'un
+store : un seul compte **local** à Nextcloud, jamais un compte
+Authentik, avec uniquement des données fictives.
+
+```bash
+# Seul dans son groupe : il ne voit alors aucun compte de la famille.
+# Le mot de passe est demandé, il n'apparaît pas dans la commande.
+occ user:add --display-name="Camille Martin" --group=demo demo
+
+# Sans limite, ce compte partagé pourrait remplir le disque du serveur.
+occ user:setting demo files quota '1 GB'
+```
+
+Se connecter ensuite une fois avec ce compte sur le site de Nextcloud
+(formulaire identifiant et mot de passe, pas le bouton Authentik), et y ajouter
+les événements et tâches fictifs. **À faire avant de créer le mot de passe
+d'application** : si une appli se connecte la première, l'agenda par défaut n'est
+jamais créé (`notes-techniques.md`).
+
+```bash
+# Mot de passe d'application à donner aux testeurs. Il s'affiche une seule
+# fois : le ranger aussitôt dans Vaultwarden. Valider à vide quand le mot
+# de passe du compte est demandé.
+occ user:auth-tokens:add --name=testeurs demo
+```
+
+- **Ne pas l'ajouter à `famille`** et ne rien partager avec lui.
+- Donner aux testeurs le **mot de passe d'application**, jamais celui du
+  compte : il ne permet ni de changer le mot de passe, ni d'en créer un
+  autre. Il donne en revanche accès en écriture à toutes les données du
+  compte : un testeur peut modifier ou effacer celles des autres.
+- Dans l'appli : « Autre serveur, ou connexion par mot de passe », puis
+  l'adresse du serveur, `demo` et le mot de passe d'application.
+- Fin des essais : `occ user:auth-tokens:list demo`, puis
+  `occ user:auth-tokens:delete demo <id>`. Le compte reste, l'accès des
+  testeurs est coupé.
+
 ## Immich — photos et vidéos
 
 - Le premier compte (admin d'office) est un **compte technique**,

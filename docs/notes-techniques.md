@@ -1822,3 +1822,14 @@ Régression de la v0.1.49, signalée par l'utilisateur : l'appli Jellyfin de la 
 **Correctif** : valeur `lanPorts` du chart `network-policies`, `[8096]` pour Jellyfin. Elle ouvre ces seuls ports aux adresses privées, moins les plages des pods et des Services de k3s (`10.42.0.0/16`, `10.43.0.0/16`), sinon tout pod du cluster les joindrait. Testé sur le dev : 200 depuis l'extérieur du nœud, et un pod du namespace `immich` toujours refusé. Mailu (993, 465) n'est pas concerné, il est exclu de ce cloisonnement.
 
 **Leçon** : le refus avait été vu sur le dev pendant les tests du 2026-12-14, et attribué à tort à Docker. Un port exposé par un Service `LoadBalancer` se teste depuis une autre machine que le nœud.
+
+## Nextcloud : un compte ouvert d'abord par une appli n'a pas d'agenda (2026-12-28)
+
+Trouvé en préparant un compte de démonstration local (`manuel-admin.md`, « Compte de démonstration »), sur le dev, Nextcloud 35.0.3. L'agenda « Personnel » est créé à la première connexion **par le site**. Si le premier accès se fait en CalDAV avec un mot de passe d'application, l'agenda n'est pas créé, et une connexion par le site faite ensuite ne le crée pas non plus : l'appli se connecte, mais n'a aucun agenda où écrire (`404` sur `calendars/<compte>/personal/`). Comparé sur deux comptes neufs, l'un ouvert d'abord par le site, l'autre d'abord en CalDAV. Remède si c'est déjà arrivé : créer un agenda à la main, sur le site ou par `MKCALENDAR`.
+
+Vérifié au passage pour un mot de passe d'application créé par `occ user:auth-tokens:add` sans donner le mot de passe du compte :
+
+- il ne permet ni de changer le mot de passe du compte, ni de créer un autre mot de passe d'application (`403`, « Password confirmation is required ») ;
+- le quota s'applique aux envois WebDAV (`507` au dépassement) ;
+- les agendas et contacts des autres comptes répondent `404`. Leur dossier de fichiers répond `207` s'il existe, mais toujours vide, et l'écriture y est refusée (`403`) : ce n'est pas une fuite de contenu ;
+- le supprimer coupe l'accès immédiatement (`401`).
