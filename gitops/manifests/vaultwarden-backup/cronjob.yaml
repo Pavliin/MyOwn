@@ -38,7 +38,8 @@ spec:
                   set -eu
                   restic snapshots >/dev/null 2>&1 || restic init
                   restic backup /data --tag vaultwarden
-                  restic forget --tag vaultwarden --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+                  # Chaque pod a un autre nom de machine : sans --group-by, rien n'est jamais supprimé.
+                  restic forget --tag vaultwarden --group-by tags --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
               volumeMounts:
                 - name: data
                   mountPath: /data

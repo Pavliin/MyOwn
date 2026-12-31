@@ -69,7 +69,8 @@ spec:
                   set -eu
                   restic snapshots >/dev/null 2>&1 || restic init
                   restic backup /dump --tag authentik
-                  restic forget --tag authentik --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+                  # Chaque pod a un autre nom de machine : sans --group-by, rien n'est jamais supprimé.
+                  restic forget --tag authentik --group-by tags --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
               volumeMounts:
                 - name: dump
                   mountPath: /dump
