@@ -1833,3 +1833,17 @@ Vérifié au passage pour un mot de passe d'application créé par `occ user:aut
 - le quota s'applique aux envois WebDAV (`507` au dépassement) ;
 - les agendas et contacts des autres comptes répondent `404`. Leur dossier de fichiers répond `207` s'il existe, mais toujours vide, et l'écriture y est refusée (`403`) : ce n'est pas une fuite de contenu ;
 - le supprimer coupe l'accès immédiatement (`401`).
+
+## Sauvegardes Restic : la rétention ne supprimait rien (2026-12-31)
+
+**Constat** : aucun snapshot n'était jamais supprimé, alors que chaque `CronJob` finit par `restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune`, sans erreur. Une centaine de snapshots gardés au lieu de 14 au plus, et des dépôts qui ne font que grossir.
+
+**Cause** : `restic forget` applique la politique par groupe, et groupe par défaut par machine et par chemins. Chaque sauvegarde tourne dans un nouveau pod, donc avec un nouveau nom de machine : chaque snapshot est seul dans son groupe, donc toujours gardé.
+
+**Correctif** : `--group-by tags` sur les 8 sauvegardes. Chaque dépôt n'a qu'un tag, donc une seule série. Les chemins ne comptent pas non plus : après un changement de chemins (Jellyfin a perdu `/media`), l'ancienne série resterait sinon gardée pour toujours.
+
+**Le premier passage supprime d'un coup l'essentiel des anciens snapshots, sans retour possible.** Avant d'installer la version, voir ce qui partirait et essayer une restauration : `scripts/sauvegardes-apercu.sh` (`manuel-admin.md`, « Sauvegardes (Restic) »). La copie du nœud ami n'est pas touchée : elle n'accepte que des ajouts.
+
+`scripts/test_backup_retention.py` (CI) lance la commande de chaque manifest avec le vrai restic, sur un dépôt dont chaque snapshot vient d'une machine différente. Pas encore passé sur un vrai cluster.
+
+**Reste** : `restic backup` cherche lui aussi le snapshot précédent par machine. Il ne le trouve donc jamais et relit tous les fichiers chaque nuit. Le résultat est juste, mais plus lent que nécessaire.

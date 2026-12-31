@@ -85,7 +85,8 @@ spec:
                   set -eu
                   restic snapshots >/dev/null 2>&1 || restic init
                   restic backup /export --tag secrets
-                  restic forget --tag secrets --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+                  # Chaque pod a un autre nom de machine : sans --group-by, rien n'est jamais supprimé.
+                  restic forget --tag secrets --group-by tags --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
               volumeMounts:
                 - name: export
                   mountPath: /export

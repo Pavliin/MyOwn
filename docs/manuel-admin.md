@@ -663,6 +663,15 @@ restauration manuelle détaillée, service par service, dans
 `notes-techniques.md` — pas dupliquée ici pour éviter la dérive entre les
 deux documents.
 
+**Voir ce que le nettoyage garderait et supprimerait**, sans rien supprimer (sur le serveur, demande `jq`) :
+
+```bash
+scripts/sauvegardes-apercu.sh                          # toutes les sauvegardes
+scripts/sauvegardes-apercu.sh --restaurer nextcloud    # un service, avec un essai de restauration
+```
+
+À faire avant d'installer la version qui corrige la rétention (`notes-techniques.md`, « la rétention ne supprimait rien ») : la nuit suivante, l'essentiel des anciens snapshots est supprimé définitivement. Avec une base Postgres, l'essai restaure l'export SQL, pas les fichiers. À lancer hors de la plage des sauvegardes (02:30 à 06:00).
+
 ## Sauvegarde des secrets
 
 Les Secrets des services sont générés dans le cluster (`scripts/lib/cluster-secrets.py`) et n'existent nulle part ailleurs. Une sauvegarde quotidienne (02:30, Application `secrets-backup`, namespace `myown-backup`) les chiffre dans un dépôt Restic dédié.
