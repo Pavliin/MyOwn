@@ -21,7 +21,7 @@ spec:
           # 2024.06.x patch releases far more often than the chart is
           # republished — chart 2.8.0 still defaults to 2024.06.58.
           # renovate: datasource=docker depName=ghcr.io/mailu/admin versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
-          mailuVersion: "2024.06.72"
+          mailuVersion: "2024.06.85"
           existingSecret: mailu-secrets
           initialAccount:
             enabled: true
