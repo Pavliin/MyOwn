@@ -1836,7 +1836,7 @@ Vérifié au passage pour un mot de passe d'application créé par `occ user:aut
 
 ## Mailu 2024.06.72 → 2024.06.85 (2027-01-01)
 
-Montée de maintenance, même méthode que la précédente : le chart reste en 2.7.3, seul `mailuVersion` change. Préparée par lecture des sources de Mailu entre les deux tags, **pas encore essayée sur dev**. Points non évidents :
+Montée de maintenance, même méthode que la précédente : le chart reste en 2.7.3, seul `mailuVersion` change. Préparée par lecture des sources de Mailu entre les deux tags, puis essayée dans un cluster k3d jetable. Points non évidents :
 
 - **Aucune migration de base** entre les deux versions (`core/admin/migrations` identique) : revenir à la version précédente ne demande pas de restauration.
 - **La surcharge `mailu-front-dovecot-overrides` reste nécessaire** : le `proxy.conf` de `front` est identique dans les deux versions. Il contient bien l'écouteur 14190, mais tout le bloc `service managesieve-login` est sous `{%- if PORT_4190 %}`, et `front.externalService.ports.manageSieve` est à `false` chez nous.
@@ -1845,5 +1845,7 @@ Montée de maintenance, même méthode que la précédente : le chart reste en 2
 - **Redirections** : le destinataire d'une redirection n'hérite plus du droit d'envoyer au nom de la boîte redirigée. Une adresse partagée doit passer par un alias.
 - **Nouveaux comptes** : une adresse qui entre en conflit avec une boîte existante (`prenom+x` quand `prenom` existe, séparateur `+`) est refusée, y compris à la création automatique par SSO (`409`).
 - **HTTP/2 est réactivé** dans le nginx de `front` et du webmail : Traefik parle HTTPS à `front`, donc ce trajet est à vérifier après la montée.
-- **Versions embarquées** : Roundcube 1.6.22, rcmcarddav 5.1.5, PHP 8.3.38, rspamd 3.8.4 reconstruit par Mailu, Postfix 3.9.12 au minimum.
+- **Versions embarquées** : Roundcube 1.6.22, rcmcarddav 5.1.5, PHP 8.3.38, rspamd 3.8.4 reconstruit par Mailu, Postfix 3.9.16.
 - **Chart 2.8.1 non retenu** : il modifie les variables d'environnement, les sondes de ClamAV et plusieurs Deployments ; à traiter à part.
+- **Validé dans un cluster jetable** (chart 2.7.3, valeurs du dépôt, sans ArgoCD ni Authentik) : 2024.06.72 → .85, retour à .72 sur le même volume, puis .85 de nouveau. Comptes, mails et filtre conservés, clé DKIM inchangée, rspamd traversé, 993 et 465 fonctionnels, webmail et page Filtres ouverts avec l'en-tête `X-authentik-email` simulé. Coupure d'environ 11 s, images déjà téléchargées. **Non testés** : connexion réelle par Authentik, envoi et réception avec l'extérieur, CardDAV.
+- **Le cluster de dev peut ne pas contenir Mailu** : l'essai n'a pas pu s'y faire, `mailu` n'étant pas dans la liste d'applications de son `root`. Un cluster jetable suffit, à condition de faire pointer `externalRelay` vers une adresse non routable.
