@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.1.53](https://github.com/Pavliin/MyOwn/compare/v0.1.52...v0.1.53) (2027-01-01)
+
+### Correctifs
+
+* **deps:** update mailu to 2024.06.85 ([7f8e996](https://github.com/Pavliin/MyOwn/commit/7f8e996a48b884fb55acc8d561aa1a8a82222005))
+
+### Documentation
+
+* **mailu:** record the 2024.06.85 upgrade test ([0972d3b](https://github.com/Pavliin/MyOwn/commit/0972d3bff7e311fb98d2e8a958df877cf26c3c34))
+* **nextcloud:** describe how to set up a demo account ([9d15a9e](https://github.com/Pavliin/MyOwn/commit/9d15a9e6c30d84697e9a57c88eddc4b91dacd9fc))
 ## [0.1.52](https://github.com/Pavliin/MyOwn/compare/v0.1.51...v0.1.52) (2026-12-27)
 
 ### Correctifs
